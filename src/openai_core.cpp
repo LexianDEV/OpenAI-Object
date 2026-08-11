@@ -98,6 +98,38 @@ std::vector<ToolCall> parse_tool_calls(const json& response) {
     return calls;
 }
 
+std::string parse_output_text(const json& response) {
+    // "output_text" is an SDK-side convenience aggregate, not a wire field.
+    // Accept it if a server or proxy ever does send it, but the real source is
+    // the output[] array.
+    if (response.contains("output_text") && response["output_text"].is_string()) {
+        return response["output_text"].get<std::string>();
+    }
+    if (!response.contains("output") || !response["output"].is_array()) {
+        return {};
+    }
+    std::string text;
+    for (const json& item : response["output"]) {
+        // Skip reasoning/function_call items; only message items carry text.
+        if (item.value("type", "") != "message") {
+            continue;
+        }
+        if (!item.contains("content") || !item["content"].is_array()) {
+            continue;
+        }
+        for (const json& part : item["content"]) {
+            // "refusal" parts also live here and are deliberately excluded.
+            if (part.value("type", "") != "output_text") {
+                continue;
+            }
+            if (part.contains("text") && part["text"].is_string()) {
+                text += part["text"].get<std::string>();
+            }
+        }
+    }
+    return text;
+}
+
 Usage parse_usage(const json& response) {
     Usage usage;
     if (!response.contains("usage") || !response["usage"].is_object()) {

@@ -51,6 +51,17 @@ json build_tool_continuation(
     const std::vector<std::pair<std::string, std::string>>& results,
     bool json_results = false);
 std::vector<ToolCall> parse_tool_calls(const json& response);
+
+// Extract the assistant's generated text from a Responses API response.
+//
+// The top-level "output_text" field is a convenience property synthesised by
+// the official OpenAI SDKs. It does NOT exist in the raw HTTP JSON. Over the
+// wire the text lives in:
+//   output[] -> {type:"message"} -> content[] -> {type:"output_text"} -> text
+// Reading response["output_text"] therefore always yielded an empty string.
+// Reasoning models also emit {type:"reasoning"} items ahead of the message,
+// which must be skipped.
+std::string parse_output_text(const json& response);
 Usage parse_usage(const json& response);
 const json* dotted(const json&, const std::string& path);
 std::string dotted_string(const json&, const std::string& path);

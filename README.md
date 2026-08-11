@@ -8,7 +8,8 @@ OpenAI Object is a 32-bit MFX extension for Clickteam Fusion 2.5. It sends reque
 - API key, base URL, model, instructions, reasoning effort, max output tokens, cancellation.
 - Function tools, multiple function calls, matching `call_id` continuation results, dotted argument expressions (`src/openai_core.cpp`).
 - Web search preview tool configuration (`Settings::web_search`).
-- Structured outputs: **Set response JSON schema** builds Responses API `text.format` with `type: "json_schema"`, `name: "response"`, `strict: true`, and the supplied `schema`; **Enable structured output** keeps that format enabled (`src/Main.cpp`, `ActSetResponseSchema`, `ActEnableStructured`). The **Structured response JSON** expression returns the unmodified `output_text` string (`ExpStructuredJson`).
+- Structured outputs: **Set response JSON schema** builds Responses API `text.format` with `type: "json_schema"`, `name: "response"`, `strict: true`, and the supplied `schema`; **Enable structured output** keeps that format enabled (`src/Main.cpp`, `ActSetResponseSchema`, `ActEnableStructured`). The **Structured response JSON** expression returns the unmodified generated text (`ExpStructuredJson`).
+- Generated text is extracted from the wire response by `parse_output_text` (`src/openai_core.cpp`): it walks `output[]`, keeps `type: "message"` items, and concatenates their `content[]` parts of `type: "output_text"`. The top-level `output_text` field is an official-SDK convenience aggregate that does not exist in the raw HTTP JSON, so it cannot be read directly.
 - Usage expressions for input and output token counts.
 
 ## Build and tests

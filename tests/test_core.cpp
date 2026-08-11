@@ -32,6 +32,46 @@ static void test_request_and_structured_output() {
     assert(request["text"]["format"]["schema"]["required"][0] == "name");
 }
 
+static void test_output_text_parsing() {
+    // Real Responses API wire shape: text lives in output[].content[].text, and
+    // there is no top-level "output_text" field. Reasoning items come first for
+    // reasoning models and must be skipped.
+    json response{
+        {"id", "resp_1"},
+        {"status", "completed"},
+        {"output", json::array({
+            json{{"type", "reasoning"}, {"summary", json::array()}},
+            json{{"type", "message"}, {"role", "assistant"}, {"content", json::array({
+                json{{"type", "output_text"}, {"text", "Hello "}},
+                json{{"type", "output_text"}, {"text", "world"}}
+            })}}
+        })}
+    };
+    assert(parse_output_text(response) == "Hello world");
+
+    // Refusal parts are not generated text.
+    json refusal{{"output", json::array({
+        json{{"type", "message"}, {"content", json::array({
+            json{{"type", "refusal"}, {"refusal", "no"}}
+        })}}
+    })}};
+    assert(parse_output_text(refusal).empty());
+
+    // Tool-call-only responses carry no text.
+    json toolonly{{"output", json::array({
+        json{{"type", "function_call"}, {"call_id", "c"}, {"name", "n"}, {"arguments", "{}"}}
+    })}};
+    assert(parse_output_text(toolonly).empty());
+
+    // A literal output_text field, if ever present, is honoured.
+    assert(parse_output_text(json{{"output_text", "direct"}}) == "direct");
+
+    // Malformed / missing shapes must not throw.
+    assert(parse_output_text(json::object()).empty());
+    assert(parse_output_text(json{{"output", "not-an-array"}}).empty());
+    assert(parse_output_text(json{{"output", json::array({json{{"type", "message"}}})}}).empty());
+}
+
 static void test_multiple_tool_calls_and_continuation() {
     json response{
         {"output", json::array({
@@ -111,8 +151,9 @@ static void test_usage_and_sse_chunks() {
 
 int main() {
     test_request_and_structured_output();
+    test_output_text_parsing();
     test_multiple_tool_calls_and_continuation();
     test_dotted_edge_cases();
     test_usage_and_sse_chunks();
-    std::cout << "PASS: structured schema, multiple tools, paired continuations, dotted edge cases, usage, chunked SSE\n";
+    std::cout << "PASS: structured schema, output text extraction, multiple tools, paired continuations, dotted edge cases, usage, chunked SSE\n";
 }

@@ -62,7 +62,7 @@ static void perform_request(const std::shared_ptr<State>& s, json request) {
             json response = json::parse(result.body);
             s->response_id = response.value("id", "");
             s->status = response.value("status", "completed");
-            s->response_text = response.value("output_text", "");
+            s->response_text = parse_output_text(response);
             s->structured_response_json = s->response_text;
             s->usage = parse_usage(response);
             s->outstanding = parse_tool_calls(response);
