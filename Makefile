@@ -10,6 +10,7 @@ all: check-registration build/native-tests
 check-registration:
 	python3 tools/check_registration.py
 	python3 tools/check_action_metadata.py
+	python3 tools/check_expression_metadata.py
 
 build/native-tests: tests/test_core.cpp $(CORE)
 	mkdir -p build && $(CXX) $(CXXFLAGS) $^ -o $@
@@ -22,6 +23,7 @@ MFXSRC=src/Main.cpp src/General.cpp src/Edittime.cpp src/openai_core.cpp src/htt
 build/Ext.res.o: Ext.rc resource.h
 	python3 tools/check_registration.py
 	python3 tools/check_action_metadata.py
+	python3 tools/check_expression_metadata.py
 	mkdir -p build && $(WINDRES) -Iinclude -Isrc -I. Ext.rc -O coff -o $@
 
 mfx: build/Ext.res.o

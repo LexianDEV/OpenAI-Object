@@ -38,14 +38,22 @@ REQUIRED = {
     # if these are absent or misnumbered.
     "GetConditionMenu": 60,
     "GetActionMenu": 61,
+    "GetExpressionMenu": 62,
     "GetConditionCodeFromMenu": 63,
     "GetActionCodeFromMenu": 64,
+    "GetExpressionCodeFromMenu": 65,
     "GetConditionString": 66,
     "GetActionString": 67,
+    "GetExpressionString": 68,
     "GetConditionTitle": 72,
     "GetActionTitle": 73,
+    "GetExpressionTitle": 74,
     "GetConditionInfos": 75,
     "GetActionInfos": 76,
+    "GetExpressionInfos": 77,
+    # Expression parameter labels. Absent editor-time expression exports were
+    # the cause of Fusion hanging/crashing on expression selection.
+    "GetExpressionParam": 89,
     "GetRunObjectDataSize": 80,
 }
 

@@ -26,6 +26,10 @@ struct State {
     json tool_arguments_json = json::object();
     std::vector<ToolCall> outstanding;
     std::vector<std::pair<std::string, std::string>> submitted_results;
+    // Backing store for expression return values that are computed rather than
+    // stored (e.g. dotted lookups). Returning c_str() of a temporary would hand
+    // Fusion a dangling pointer.
+    std::string expression_scratch;
 };
 
 static std::shared_ptr<State> state(LPRDATA object) {
@@ -157,7 +161,23 @@ short WINAPI ActSubmitTool(LPRDATA o, long, long) {
     return 0;
 }
 
+// Expression parameters are NOT read with CNC_GetStringParameter. That macro is
+// for actions/conditions (RFUNCTION_GETPARAM). Expressions must use
+// CNC_GetFirstExpressionParameter / ...Next with an explicit TYPE_*, passing the
+// param1 cookie Fusion handed the handler.
+// Reference: sdk/Extensions/Template/Main.cpp Expression()/Expression2().
+static std::string expression_string_parameter(LPRDATA o, long param1) {
+    long value = CNC_GetFirstExpressionParameter(o, param1, TYPE_STRING);
+    LPCTSTR text = reinterpret_cast<LPCTSTR>(value);
+    return text == nullptr ? std::string() : std::string(text);
+}
 static long string_expression(LPRDATA o, const std::string& value) { o->rHo.hoFlags |= HOF_STRING; return reinterpret_cast<long>(value.c_str()); }
+// For computed strings: park the result in the object's own state first.
+static long computed_string_expression(LPRDATA o, std::string value) {
+    auto s = state(o);
+    s->expression_scratch = std::move(value);
+    return string_expression(o, s->expression_scratch);
+}
 long WINAPI ExpResponseText(LPRDATA o, long) { return string_expression(o, state(o)->response_text); }
 long WINAPI ExpResponseId(LPRDATA o, long) { return string_expression(o, state(o)->response_id); }
 long WINAPI ExpError(LPRDATA o, long) { return string_expression(o, state(o)->error); }
@@ -165,10 +185,11 @@ long WINAPI ExpRaw(LPRDATA o, long) { return string_expression(o, state(o)->raw_
 long WINAPI ExpToolName(LPRDATA o, long) { return string_expression(o, state(o)->tool_name); }
 long WINAPI ExpToolCallId(LPRDATA o, long) { return string_expression(o, state(o)->tool_call_id); }
 long WINAPI ExpToolArguments(LPRDATA o, long) { return string_expression(o, state(o)->tool_arguments); }
-long WINAPI ExpToolArgumentString(LPRDATA o, long) { auto s = state(o); return string_expression(o, dotted_string(s->tool_arguments_json, parameter_string(o))); }
-long WINAPI ExpToolArgumentNumber(LPRDATA o, long) { return static_cast<long>(dotted_number(state(o)->tool_arguments_json, parameter_string(o))); }
-long WINAPI ExpToolArgumentInt(LPRDATA o, long) { return dotted_int(state(o)->tool_arguments_json, parameter_string(o)); }
-long WINAPI ExpToolArgumentBool(LPRDATA o, long) { return dotted_bool(state(o)->tool_arguments_json, parameter_string(o)) ? 1 : 0; }
+long WINAPI ExpToolArgumentString(LPRDATA o, long p) { auto s = state(o); return computed_string_expression(o, dotted_string(s->tool_arguments_json, expression_string_parameter(o, p))); }
+// Declared without EXPFLAG_DOUBLE, so it must return an integer-typed long.
+long WINAPI ExpToolArgumentNumber(LPRDATA o, long p) { return static_cast<long>(dotted_number(state(o)->tool_arguments_json, expression_string_parameter(o, p))); }
+long WINAPI ExpToolArgumentInt(LPRDATA o, long p) { return dotted_int(state(o)->tool_arguments_json, expression_string_parameter(o, p)); }
+long WINAPI ExpToolArgumentBool(LPRDATA o, long p) { return dotted_bool(state(o)->tool_arguments_json, expression_string_parameter(o, p)) ? 1 : 0; }
 long WINAPI ExpUsageInput(LPRDATA o, long) { return state(o)->usage.input_tokens; }
 long WINAPI ExpUsageOutput(LPRDATA o, long) { return state(o)->usage.output_tokens; }
 long WINAPI ExpStatus(LPRDATA o, long) { return string_expression(o, state(o)->status); }

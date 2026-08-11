@@ -38,6 +38,16 @@ short actionsInfos[] = {
     IDMN_ACT_STRUCTURED, M_ACT_STRUCTURED, ACT_ENABLE_STRUCTURED, 0, 1, PARAM_INTEGER, 0,
     0
 };
+// Expression parameter types come from a DIFFERENT enum than action and
+// condition parameters. Actions use PARAM_* (PARAM_EXPSTRING == 45);
+// expressions use EXPPARAM_* (EXPPARAM_STRING == 3, EXPPARAM_LONG == 1).
+// See sdk/Inc/Cncf.h and sdk/Extensions/Template/Main.cpp expressionsInfos[].
+// Declaring PARAM_EXPSTRING here made Fusion's expression editor try to build
+// a parameter control for type 45, which does not exist in the expression
+// parameter space.
+//
+// Layout is the same packed V2 table as actions:
+//   menu, string, code, flags, nParams, [types x nParams], [titles x nParams]
 short expressionsInfos[] = {
     IDMN_EXP_TEXT, M_EXP_TEXT, EXP_RESPONSE, EXPFLAG_STRING, 0,
     IDMN_EXP_ERROR, M_EXP_ERROR, EXP_ERROR, EXPFLAG_STRING, 0,
@@ -47,10 +57,10 @@ short expressionsInfos[] = {
     IDMN_EXP_TOOLNAME, M_EXP_TOOLNAME, EXP_TOOL_NAME, EXPFLAG_STRING, 0,
     IDMN_EXP_CALLID, M_EXP_CALLID, EXP_TOOL_CALL_ID, EXPFLAG_STRING, 0,
     IDMN_EXP_ARGS, M_EXP_ARGS, EXP_TOOL_ARGUMENTS, EXPFLAG_STRING, 0,
-    IDMN_EXP_ARGSTRING, M_EXP_ARGSTRING, EXP_TOOL_ARG_STRING, EXPFLAG_STRING, 1, PARAM_EXPSTRING, 0,
-    IDMN_EXP_ARGNUMBER, M_EXP_ARGNUMBER, EXP_TOOL_ARG_NUMBER, 0, 1, PARAM_EXPSTRING, 0,
-    IDMN_EXP_ARGINT, M_EXP_ARGINT, EXP_TOOL_ARG_INT, 0, 1, PARAM_EXPSTRING, 0,
-    IDMN_EXP_ARGBOOL, M_EXP_ARGBOOL, EXP_TOOL_ARG_BOOL, 0, 1, PARAM_EXPSTRING, 0,
+    IDMN_EXP_ARGSTRING, M_EXP_ARGSTRING, EXP_TOOL_ARG_STRING, EXPFLAG_STRING, 1, EXPPARAM_STRING, M_EXPP_ARGPATH,
+    IDMN_EXP_ARGNUMBER, M_EXP_ARGNUMBER, EXP_TOOL_ARG_NUMBER, 0, 1, EXPPARAM_STRING, M_EXPP_ARGPATH,
+    IDMN_EXP_ARGINT, M_EXP_ARGINT, EXP_TOOL_ARG_INT, 0, 1, EXPPARAM_STRING, M_EXPP_ARGPATH,
+    IDMN_EXP_ARGBOOL, M_EXP_ARGBOOL, EXP_TOOL_ARG_BOOL, 0, 1, EXPPARAM_STRING, M_EXPP_ARGPATH,
     IDMN_EXP_INPUT, M_EXP_INPUT, EXP_USAGE_INPUT, 0, 0,
     IDMN_EXP_OUTPUT, M_EXP_OUTPUT, EXP_USAGE_OUTPUT, 0, 0,
     IDMN_EXP_STRUCTURED, M_EXP_STRUCTURED, EXP_STRUCTURED_JSON, EXPFLAG_STRING, 0,
@@ -239,6 +249,90 @@ void WINAPI GetActionTitle(mv*, short code, short param, LPTSTR strBuf, short ma
     if (hMn != NULL) {
         GetMenuString(hMn, eiPtr->menu, strBuf, maxLen, MF_BYCOMMAND);
         DestroyMenu(hMn);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Editor-time expression support
+// ---------------------------------------------------------------------------
+// These were entirely absent. Exactly like the earlier condition crash, Fusion
+// resolves expression metadata through these exports (by ORDINAL, see
+// sdk/Extensions/Template/Ext.def @62/@65/@68/@74/@77/@89). With none of them
+// present, selecting an OpenAI expression left Fusion acting on metadata it
+// never received, so the expression editor hung or died.
+
+HMENU WINAPI GetExpressionMenu(mv* mV, fpObjInfo, LPEDATA) {
+    if (IS_COMPATIBLE(mV))
+        return GetPopupMenu(MN_EXPRESSIONS);
+    return NULL;
+}
+
+// Map a menu item id back to the expression code.
+short WINAPI GetExpressionCodeFromMenu(mv*, short menuId) {
+    LPEVENTINFOS2 eiPtr = (LPEVENTINFOS2)expressionsInfos;
+    for (int n = 0; n < EXP_LAST; n++) {
+        if (eiPtr->menu == menuId)
+            return eiPtr->infos.code;
+        eiPtr = EVINFO2_NEXT(eiPtr);
+    }
+    return -1;
+}
+
+// Flags (EXPFLAG_STRING/EXPFLAG_DOUBLE) and parameter descriptors. This is
+// what tells Fusion the expression's RETURN TYPE and how many parameters to
+// ask for.
+LPINFOEVENTSV2 WINAPI GetExpressionInfos(mv*, short code) {
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)expressionsInfos, code, EXP_LAST);
+    return eiPtr != NULL ? &eiPtr->infos : NULL;
+}
+
+// The "Name$(" text inserted into the expression edit box.
+void WINAPI GetExpressionString(mv* mV, short code, LPTSTR strPtr, short maxLen) {
+    if (strPtr == NULL || maxLen <= 0)
+        return;
+    *strPtr = 0;
+    if (!IS_COMPATIBLE(mV))
+        return;
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)expressionsInfos, code, EXP_LAST);
+    if (eiPtr != NULL)
+        LoadString(hInstLib, eiPtr->string, strPtr, maxLen);
+}
+
+// Note the signature: GetExpressionTitle has NO param index, unlike the
+// action/condition variants (sdk/Extensions/Template/Edittime.cpp:1120).
+void WINAPI GetExpressionTitle(mv*, short code, LPTSTR strBuf, short maxLen) {
+    if (strBuf == NULL || maxLen <= 0)
+        return;
+    *strBuf = 0;
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)expressionsInfos, code, EXP_LAST);
+    if (eiPtr == NULL)
+        return;
+    if (eiPtr->infos.nParams > 0) {
+        short strID = EVINFO2_PARAMTITLE(eiPtr, 0);
+        if (strID != 0) {
+            LoadString(hInstLib, strID, strBuf, maxLen);
+            return;
+        }
+    }
+    HMENU hMn = LoadMenu(hInstLib, MAKEINTRESOURCE(MN_EXPRESSIONS));
+    if (hMn != NULL) {
+        GetMenuString(hMn, eiPtr->menu, strBuf, maxLen, MF_BYCOMMAND);
+        DestroyMenu(hMn);
+    }
+}
+
+// Per-parameter label shown in the expression editor's parameter prompt.
+void WINAPI GetExpressionParam(mv*, short code, short param, LPTSTR strBuf, short maxLen) {
+    if (strBuf == NULL || maxLen <= 0)
+        return;
+    *strBuf = 0;
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)expressionsInfos, code, EXP_LAST);
+    if (eiPtr == NULL)
+        return;
+    if (param >= 0 && param < eiPtr->infos.nParams) {
+        short strID = EVINFO2_PARAMTITLE(eiPtr, param);
+        if (strID != 0)
+            LoadString(hInstLib, strID, strBuf, maxLen);
     }
 }
 
