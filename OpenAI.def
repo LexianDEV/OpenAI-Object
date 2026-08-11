@@ -1,0 +1,20 @@
+EXPORTS
+ GetInfos @2
+ LoadObject @6
+ UnloadObject @7
+ PutObject @8
+ RemoveObject @9
+ CreateObject @14
+ GetHelpFileName @16
+ EditObject @18
+ GetObjInfos @36
+ CreateRunObject @50
+ DestroyRunObject @51
+ HandleRunObject @52
+ DisplayRunObject @53
+ PauseRunObject @57
+ ContinueRunObject @58
+ GetRunObjectInfos @59
+ Initialize @25
+ Free @26
+ GetDependencies @44

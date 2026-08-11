@@ -1,0 +1,6 @@
+build/
+*.mfx
+*.dll
+*.exe
+.env
+*.key
