@@ -15,6 +15,15 @@ EXPORTS
  PauseRunObject @57
  ContinueRunObject @58
  GetRunObjectInfos @59
+; Editor-time condition metadata. Fusion locates these by ORDINAL, so the
+; numbers must match the SDK's Ext.def exactly or Fusion cannot retrieve
+; condition metadata and crashes when a condition is selected.
+ GetConditionMenu @60
+ GetConditionCodeFromMenu @63
+ GetConditionString @66
+ GetConditionTitle @72
+ GetConditionInfos @75
+ GetRunObjectDataSize @80
  Initialize @25
  Free @26
  GetDependencies @44

@@ -47,6 +47,122 @@ short expressionsInfos[] = {
     0
 };
 
+// ---------------------------------------------------------------------------
+// Editor-time condition support
+// ---------------------------------------------------------------------------
+// Fusion does not read conditionsInfos[] directly. It calls back into the
+// extension for every piece of condition metadata it needs. If those entry
+// points are absent, Fusion dereferences a null/garbage result the moment a
+// condition is selected in the Event Editor and dies.
+//
+// Reference: sdk/Extensions/Template/Edittime.cpp (menucpy, GetPopupMenu,
+// GetEventInformations, GetCondition*).
+
+// Copy a menu, preserving separators and nested popups.
+static void menucpy(HMENU hTargetMenu, HMENU hSourceMenu) {
+    int nMn = GetMenuItemCount(hSourceMenu);
+    TCHAR strBuf[80];
+    for (int n = 0; n < nMn; n++) {
+        int id = GetMenuItemID(hSourceMenu, n);
+        if (id == 0) {
+            AppendMenu(hTargetMenu, MF_SEPARATOR, 0, 0L);
+        } else {
+            GetMenuString(hSourceMenu, n, strBuf, 80, MF_BYPOSITION);
+            if (id != -1) {
+                AppendMenu(hTargetMenu, GetMenuState(hSourceMenu, n, MF_BYPOSITION), id, strBuf);
+            } else {
+                HMENU hSubMenu = CreatePopupMenu();
+                AppendMenu(hTargetMenu, MF_POPUP | MF_STRING, (UINT_PTR)hSubMenu, strBuf);
+                menucpy(hSubMenu, GetSubMenu(hSourceMenu, n));
+            }
+        }
+    }
+}
+
+// Return the first popup of a menu resource.
+static HMENU GetPopupMenu(short mn) {
+    HMENU hMn, hSubMenu, hPopup = NULL;
+    if ((hMn = LoadMenu(hInstLib, MAKEINTRESOURCE(mn))) != NULL) {
+        if ((hSubMenu = GetSubMenu(hMn, 0)) != NULL) {
+            if ((hPopup = CreatePopupMenu()) != NULL)
+                menucpy(hPopup, hSubMenu);
+        }
+        DestroyMenu(hMn);
+    }
+    return hPopup;
+}
+
+// Walk a V2 event table to the entry with the given code. Entries are
+// variable length, so stepping must use EVINFO2_NEXT rather than indexing.
+// Bounded by the table length: the SDK version has no bounds check and walks
+// off the end if Fusion ever asks for an unknown code.
+static LPEVENTINFOS2 GetEventInformations(LPEVENTINFOS2 eiPtr, short code, int count) {
+    for (int n = 0; n < count; n++) {
+        if (eiPtr->infos.code == code)
+            return eiPtr;
+        eiPtr = EVINFO2_NEXT(eiPtr);
+    }
+    return NULL;
+}
+
+HMENU WINAPI GetConditionMenu(mv* mV, fpObjInfo, LPEDATA) {
+    if (IS_COMPATIBLE(mV))
+        return GetPopupMenu(MN_CONDITIONS);
+    return NULL;
+}
+
+// Map a menu item id back to the condition code.
+short WINAPI GetConditionCodeFromMenu(mv*, short menuId) {
+    LPEVENTINFOS2 eiPtr = (LPEVENTINFOS2)conditionsInfos;
+    for (int n = 0; n < CND_LAST; n++) {
+        if (eiPtr->menu == menuId)
+            return eiPtr->infos.code;
+        eiPtr = EVINFO2_NEXT(eiPtr);
+    }
+    return -1;
+}
+
+// The parameter/flags block Fusion uses to build the condition.
+LPINFOEVENTSV2 WINAPI GetConditionInfos(mv*, short code) {
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)conditionsInfos, code, CND_LAST);
+    return eiPtr != NULL ? &eiPtr->infos : NULL;
+}
+
+// The text shown for the condition in the event editor.
+void WINAPI GetConditionString(mv* mV, short code, LPTSTR strPtr, short maxLen) {
+    if (strPtr == NULL || maxLen <= 0)
+        return;
+    *strPtr = 0;
+    if (!IS_COMPATIBLE(mV))
+        return;
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)conditionsInfos, code, CND_LAST);
+    if (eiPtr != NULL)
+        LoadString(hInstLib, eiPtr->string, strPtr, maxLen);
+}
+
+// Title of the parameter dialog. These conditions take no parameters, so this
+// falls through to the menu text, matching the SDK behaviour.
+void WINAPI GetConditionTitle(mv*, short code, short param, LPTSTR strBuf, short maxLen) {
+    if (strBuf == NULL || maxLen <= 0)
+        return;
+    *strBuf = 0;
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)conditionsInfos, code, CND_LAST);
+    if (eiPtr == NULL)
+        return;
+    if (param >= 0 && param < eiPtr->infos.nParams) {
+        short strID = EVINFO2_PARAMTITLE(eiPtr, param);
+        if (strID != 0) {
+            LoadString(hInstLib, strID, strBuf, maxLen);
+            return;
+        }
+    }
+    HMENU hMn = LoadMenu(hInstLib, MAKEINTRESOURCE(MN_CONDITIONS));
+    if (hMn != NULL) {
+        GetMenuString(hMn, eiPtr->menu, strBuf, maxLen, MF_BYCOMMAND);
+        DestroyMenu(hMn);
+    }
+}
+
 int WINAPI CreateObject(mv*, fpLevObj, LPEDATA data) { data->nWidth = 320; data->nHeight = 120; return 0; }
 BOOL WINAPI EditObject(mv*, fpObjInfo, fpLevObj, LPEDATA) { return FALSE; }
 BOOL WINAPI SetEditSize(LPMV, LPEDATA data, int width, int height) { data->nWidth = width; data->nHeight = height; return TRUE; }

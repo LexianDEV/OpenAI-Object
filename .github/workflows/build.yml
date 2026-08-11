@@ -49,6 +49,9 @@ jobs:
           echo "--- menu categories inside the built binary ---"
           python3 tools/verify_mfx_menus.py build/OpenAI.mfx
 
+          echo "--- Fusion SDK export ordinals ---"
+          python3 tools/verify_mfx_exports.py build/OpenAI.mfx
+
           echo "--- required Fusion SDK exports ---"
           i686-w64-mingw32-objdump -p build/OpenAI.mfx > /tmp/exports.txt
           for sym in GetInfos GetRunObjectInfos CreateRunObject DestroyRunObject \

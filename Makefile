@@ -24,6 +24,8 @@ build/Ext.res.o: Ext.rc resource.h
 
 mfx: build/Ext.res.o
 	mkdir -p build && $(MFXCXX) -std=c++17 -Iinclude -Isrc -Isdk/Inc -D_WIN32 -shared $(MFXSRC) build/Ext.res.o OpenAI.def -Wl,--out-implib,build/OpenAI.a -Wl,--add-stdcall-alias -o build/OpenAI.mfx -lwinhttp -static-libgcc -static-libstdc++
+	@python3 tools/verify_mfx_menus.py build/OpenAI.mfx
+	@python3 tools/verify_mfx_exports.py build/OpenAI.mfx
 
 clean:
 	$(RM) -r build

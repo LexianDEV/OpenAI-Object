@@ -135,6 +135,38 @@ for table, arr, code_prefix in (
     if f"{arr}[]" not in (ROOT / "src" / "Main.cpp").read_text().replace(" ", ""):
         continue
 
+# 6. Fusion calls back into the extension for condition metadata. If any of
+#    these entry points is missing from the source or from the .def, Fusion
+#    crashes the moment a condition is selected in the Event Editor.
+CONDITION_EDITTIME_FUNCS = {
+    "GetConditionMenu": 60,
+    "GetConditionCodeFromMenu": 63,
+    "GetConditionString": 66,
+    "GetConditionTitle": 72,
+    "GetConditionInfos": 75,
+}
+
+def_text = (ROOT / "OpenAI.def").read_text()
+def_ordinals = {
+    m.group(1): int(m.group(2))
+    for m in re.finditer(r"^\s*(\w+)\s+@(\d+)\s*$", def_text, re.M)
+}
+
+for func, ordinal in CONDITION_EDITTIME_FUNCS.items():
+    if not re.search(r"\b" + func + r"\s*\(", edittime_text):
+        fail(
+                f"Edittime.cpp: {func} is not implemented. Fusion calls this for "
+                f"condition metadata and crashes on condition selection without it."
+        )
+    actual = def_ordinals.get(func)
+    if actual is None:
+        fail(f"OpenAI.def: {func} is not exported (must be @{ordinal})")
+    elif actual != ordinal:
+        fail(
+            f"OpenAI.def: {func} is @{actual}, must be @{ordinal}. "
+            f"Fusion resolves this entry point by ordinal, not by name."
+        )
+
 if errors:
     print("Action/Condition/Expression registration check FAILED:\n")
     for e in errors:
@@ -144,5 +176,6 @@ if errors:
 print(
     "PASS: registration check "
     "(menu ids MN_ACTIONS=20000/MN_CONDITIONS=20001/MN_EXPRESSIONS=20002, "
-    "menu contents, table categories, entry counts)"
+    "menu contents, table categories, entry counts, "
+    "condition edit-time exports)"
 )
