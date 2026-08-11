@@ -19,10 +19,15 @@ EXPORTS
 ; numbers must match the SDK's Ext.def exactly or Fusion cannot retrieve
 ; condition metadata and crashes when a condition is selected.
  GetConditionMenu @60
+ GetActionMenu @61
  GetConditionCodeFromMenu @63
+ GetActionCodeFromMenu @64
  GetConditionString @66
+ GetActionString @67
  GetConditionTitle @72
+ GetActionTitle @73
  GetConditionInfos @75
+ GetActionInfos @76
  GetRunObjectDataSize @80
  Initialize @25
  Free @26

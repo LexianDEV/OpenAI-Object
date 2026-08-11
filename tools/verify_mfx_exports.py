@@ -37,10 +37,15 @@ REQUIRED = {
     # Editor-time condition metadata. Fusion crashes on condition selection
     # if these are absent or misnumbered.
     "GetConditionMenu": 60,
+    "GetActionMenu": 61,
     "GetConditionCodeFromMenu": 63,
+    "GetActionCodeFromMenu": 64,
     "GetConditionString": 66,
+    "GetActionString": 67,
     "GetConditionTitle": 72,
+    "GetActionTitle": 73,
     "GetConditionInfos": 75,
+    "GetActionInfos": 76,
     "GetRunObjectDataSize": 80,
 }
 

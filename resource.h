@@ -79,3 +79,12 @@
 #define M_EXP_INPUT 7012
 #define M_EXP_OUTPUT 7013
 #define M_EXP_STRUCTURED 7014
+
+// Per-parameter dialog titles. Without these, every parameter of a multi-
+// parameter action is prompted with the same generic action name, so the user
+// cannot tell which value is being asked for.
+#define M_ACTP_TOOLNAME 5100
+#define M_ACTP_TOOLDESC 5101
+#define M_ACTP_TOOLSCHEMA 5102
+#define M_ACTP_CALLID 5103
+#define M_ACTP_RESULT 5104

@@ -10,6 +10,12 @@ short conditionsInfos[] = {
     IDMN_CND_TOOL, M_CND_TOOL, CND_TOOL_CALL, EVFLAGS_ALWAYS, 0,
     0, 0, 0, 0, 0
 };
+// SDK layout per entry:
+//   menu, string, code, flags, nParams, [param types x nParams], [param titles x nParams]
+// Types and titles are two separate runs. They must NOT be interleaved:
+// EVINFO2_PARAMTITLE indexes titles at offset nParams past the type run, so an
+// interleaved table makes Fusion read a title as a parameter type (and vice
+// versa). That is why the multi-parameter actions declared type 0.
 short actionsInfos[] = {
     IDMN_ACT_SETKEY, M_ACT_SETKEY, ACT_SET_KEY, 0, 1, PARAM_EXPSTRING, 0,
     IDMN_ACT_SETBASE, M_ACT_SETBASE, ACT_SET_BASE, 0, 1, PARAM_EXPSTRING, 0,
@@ -20,12 +26,16 @@ short actionsInfos[] = {
     IDMN_ACT_SENDTEXT, M_ACT_SENDTEXT, ACT_SEND_TEXT, 0, 1, PARAM_EXPSTRING, 0,
     IDMN_ACT_SENDRAW, M_ACT_SENDRAW, ACT_SEND_RAW, 0, 1, PARAM_EXPSTRING, 0,
     IDMN_ACT_CANCEL, M_ACT_CANCEL, ACT_CANCEL, 0, 0,
-    IDMN_ACT_ADDTOOL, M_ACT_ADDTOOL, ACT_ADD_TOOL, 0, 3, PARAM_EXPSTRING, 0, PARAM_EXPSTRING, 0, PARAM_EXPSTRING, 0,
-    IDMN_ACT_REMOVETOOL, M_ACT_REMOVETOOL, ACT_REMOVE_TOOL, 0, 1, PARAM_EXPSTRING, 0,
+    IDMN_ACT_ADDTOOL, M_ACT_ADDTOOL, ACT_ADD_TOOL, 0, 3,
+        PARAM_EXPSTRING, PARAM_EXPSTRING, PARAM_EXPSTRING,
+        M_ACTP_TOOLNAME, M_ACTP_TOOLDESC, M_ACTP_TOOLSCHEMA,
+    IDMN_ACT_REMOVETOOL, M_ACT_REMOVETOOL, ACT_REMOVE_TOOL, 0, 1, PARAM_EXPSTRING, M_ACTP_TOOLNAME,
     IDMN_ACT_CLEARTOOLS, M_ACT_CLEARTOOLS, ACT_CLEAR_TOOLS, 0, 0,
-    IDMN_ACT_SUBMIT, M_ACT_SUBMIT, ACT_SUBMIT_TOOL, 0, 2, PARAM_EXPSTRING, 0, PARAM_EXPSTRING, 0,
+    IDMN_ACT_SUBMIT, M_ACT_SUBMIT, ACT_SUBMIT_TOOL, 0, 2,
+        PARAM_EXPSTRING, PARAM_EXPSTRING,
+        M_ACTP_CALLID, M_ACTP_RESULT,
     IDMN_ACT_SCHEMA, M_ACT_SCHEMA, ACT_SET_RESPONSE_SCHEMA, 0, 1, PARAM_EXPSTRING, 0,
-    IDMN_ACT_STRUCTURED, M_ACT_STRUCTURED, ACT_ENABLE_STRUCTURED, 0, 0,
+    IDMN_ACT_STRUCTURED, M_ACT_STRUCTURED, ACT_ENABLE_STRUCTURED, 0, 1, PARAM_INTEGER, 0,
     0
 };
 short expressionsInfos[] = {
@@ -157,6 +167,75 @@ void WINAPI GetConditionTitle(mv*, short code, short param, LPTSTR strBuf, short
         }
     }
     HMENU hMn = LoadMenu(hInstLib, MAKEINTRESOURCE(MN_CONDITIONS));
+    if (hMn != NULL) {
+        GetMenuString(hMn, eiPtr->menu, strBuf, maxLen, MF_BYCOMMAND);
+        DestroyMenu(hMn);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Editor-time action support
+// ---------------------------------------------------------------------------
+// Same mechanism as the conditions above: Fusion asks the extension for every
+// piece of action metadata. With these callbacks missing, Fusion could not
+// retrieve our action names and fell back to its own internal string table,
+// which is why every action displayed as the unrelated built-in "Stop torque"
+// and why no action ever showed a parameter dialog.
+
+HMENU WINAPI GetActionMenu(mv* mV, fpObjInfo, LPEDATA) {
+    if (IS_COMPATIBLE(mV))
+        return GetPopupMenu(MN_ACTIONS);
+    return NULL;
+}
+
+// Map a menu item id back to the action code.
+short WINAPI GetActionCodeFromMenu(mv*, short menuId) {
+    LPEVENTINFOS2 eiPtr = (LPEVENTINFOS2)actionsInfos;
+    for (int n = 0; n < ACT_LAST; n++) {
+        if (eiPtr->menu == menuId)
+            return eiPtr->infos.code;
+        eiPtr = EVINFO2_NEXT(eiPtr);
+    }
+    return -1;
+}
+
+// The parameter descriptor block. This is what tells Fusion how many
+// parameters to prompt for, and of which types.
+LPINFOEVENTSV2 WINAPI GetActionInfos(mv*, short code) {
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)actionsInfos, code, ACT_LAST);
+    return eiPtr != NULL ? &eiPtr->infos : NULL;
+}
+
+// The text shown for the action in the event editor.
+void WINAPI GetActionString(mv* mV, short code, LPTSTR strPtr, short maxLen) {
+    if (strPtr == NULL || maxLen <= 0)
+        return;
+    *strPtr = 0;
+    if (!IS_COMPATIBLE(mV))
+        return;
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)actionsInfos, code, ACT_LAST);
+    if (eiPtr != NULL)
+        LoadString(hInstLib, eiPtr->string, strPtr, maxLen);
+}
+
+// Title of each parameter's entry dialog. Uses the per-parameter title string
+// when one is declared in actionsInfos, otherwise falls back to the menu text
+// as the SDK does.
+void WINAPI GetActionTitle(mv*, short code, short param, LPTSTR strBuf, short maxLen) {
+    if (strBuf == NULL || maxLen <= 0)
+        return;
+    *strBuf = 0;
+    LPEVENTINFOS2 eiPtr = GetEventInformations((LPEVENTINFOS2)actionsInfos, code, ACT_LAST);
+    if (eiPtr == NULL)
+        return;
+    if (param >= 0 && param < eiPtr->infos.nParams) {
+        short strID = EVINFO2_PARAMTITLE(eiPtr, param);
+        if (strID != 0) {
+            LoadString(hInstLib, strID, strBuf, maxLen);
+            return;
+        }
+    }
+    HMENU hMn = LoadMenu(hInstLib, MAKEINTRESOURCE(MN_ACTIONS));
     if (hMn != NULL) {
         GetMenuString(hMn, eiPtr->menu, strBuf, maxLen, MF_BYCOMMAND);
         DestroyMenu(hMn);
