@@ -8,5 +8,7 @@
 #define MAKEID(a,b,c,d) ((DWORD)(#a[0]<<24|#b[0]<<16|#c[0]<<8|#d[0]))
 #define DLLExport __declspec(dllexport)
 extern HINSTANCE hInstLib;
-extern short conditionsInfos[],actionsInfos[],expressionsInfos[];
-extern long (WINAPI *ConditionJumps[])(LPRDATA,long,long); extern short (WINAPI *ActionJumps[])(LPRDATA,long,long); extern long (WINAPI *ExpressionJumps[])(LPRDATA,long);
+extern "C" short conditionsInfos[], actionsInfos[], expressionsInfos[];
+extern "C" long (WINAPI *ConditionJumps[])(LPRDATA, long, long);
+extern "C" short (WINAPI *ActionJumps[])(LPRDATA, long, long);
+extern "C" long (WINAPI *ExpressionJumps[])(LPRDATA, long);

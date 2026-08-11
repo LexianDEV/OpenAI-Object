@@ -1,15 +1,118 @@
 #include "openai_core.hpp"
+
 #include <cassert>
 #include <iostream>
+#include <string>
+#include <vector>
+
 using namespace openai_object;
+
+static void test_request_and_structured_output() {
+    Settings settings;
+    settings.model = "test-model";
+    settings.instructions = "be concise";
+    settings.response_format = json{
+        {"type", "json_schema"},
+        {"name", "person"},
+        {"strict", true},
+        {"schema", json{
+            {"type", "object"},
+            {"properties", json{{"name", json{{"type", "string"}}}}},
+            {"required", json::array({"name"})},
+            {"additionalProperties", false}
+        }}
+    };
+
+    json request = build_text_request(settings, "hello", "resp_previous");
+    assert(request["model"] == "test-model");
+    assert(request["previous_response_id"] == "resp_previous");
+    assert(request["text"]["format"]["type"] == "json_schema");
+    assert(request["text"]["format"]["name"] == "person");
+    assert(request["text"]["format"]["strict"] == true);
+    assert(request["text"]["format"]["schema"]["required"][0] == "name");
+}
+
+static void test_multiple_tool_calls_and_continuation() {
+    json response{
+        {"output", json::array({
+            json{{"type", "message"}},
+            json{{"type", "function_call"}, {"call_id", "call_a"},
+                 {"name", "lookup"}, {"arguments", "{\"id\":1}"}},
+            json{{"type", "function_call"}, {"call_id", "call_b"},
+                 {"name", "weather"}, {"arguments", "{\"city\":\"Berlin\"}"}}
+        })}
+    };
+    std::vector<ToolCall> calls = parse_tool_calls(response);
+    assert(calls.size() == 2);
+    assert(calls[0].call_id == "call_a");
+    assert(calls[1].call_id == "call_b");
+
+    json continuation = build_tool_continuation("resp_123", {
+        {calls[0].call_id, "{\"result\":1}"},
+        {calls[1].call_id, "{\"temperature\":20}"}
+    }, true);
+    assert(continuation["previous_response_id"] == "resp_123");
+    assert(continuation["input"].size() == 2);
+    assert(continuation["input"][0]["call_id"] == "call_a");
+    assert(continuation["input"][1]["call_id"] == "call_b");
+    assert(continuation["input"][0]["output"]["result"] == 1);
+    assert(continuation["input"][1]["output"]["temperature"] == 20);
+}
+
+static void test_dotted_edge_cases() {
+    json value{
+        {"user", json{{"profile", json{{"age", 42}, {"active", true}}}}},
+        {"items", json::array({json{{"name", "first"}}})}
+    };
+    assert(dotted_int(value, "user.profile.age", -1) == 42);
+    assert(dotted_bool(value, "user.profile.active", false));
+    assert(dotted_string(value, "items") == "[{\"name\":\"first\"}]");
+    assert(dotted(value, "user.profile.missing") == nullptr);
+    assert(dotted(value, "user.profile.age.child") == nullptr);
+    assert(dotted_int(value, "user.profile.active", 7) == 7);
+    assert(dotted_number(value, "items.name", 3.5) == 3.5);
+    assert(dotted_string(value, "items.0.name").empty());
+}
+
+static void test_usage_and_sse_chunks() {
+    Usage usage = parse_usage(json{{"usage", json{
+        {"input_tokens", 12}, {"output_tokens", 8}, {"total_tokens", 20}
+    }}});
+    assert(usage.input_tokens == 12);
+    assert(usage.output_tokens == 8);
+    assert(usage.total_tokens == 20);
+    assert(parse_usage(json{{"usage", json{{"input_tokens", 4}, {"output_tokens", 3}}}}).total_tokens == 7);
+
+    const std::string stream =
+        ": keep-alive\r\n"
+        "event: response.output_text.delta\r\n"
+        "data: {\"delta\":\"Hel\"}\r\n\r\n"
+        "event: response.output_text.delta\n"
+        "data: {\"delta\":\"lo\"}\n\n";
+    SseParser parser;
+    std::vector<std::string> events;
+    std::vector<std::string> data;
+    auto callback = [&](const std::string& event, const std::string& payload) {
+        events.push_back(event);
+        data.push_back(payload);
+    };
+    for (size_t offset = 0; offset < stream.size();) {
+        size_t chunk = (offset % 5) + 1;
+        chunk = std::min(chunk, stream.size() - offset);
+        parser.feed(stream.data() + offset, chunk, callback);
+        offset += chunk;
+    }
+    parser.finish(callback);
+    assert(events.size() == 2);
+    assert(events[0] == "response.output_text.delta");
+    assert(data[0] == "{\"delta\":\"Hel\"}");
+    assert(data[1] == "{\"delta\":\"lo\"}");
+}
+
 int main() {
- Settings s; s.model="test";
- auto j=build_text_request(s,"hello"); assert(j["model"]=="test" && j["input"][0]["content"]=="hello");
- json item; item["type"]="function_call"; item["name"]="lookup"; item["call_id"]="c1"; item["arguments"]="{\"x\":2}";
- json r; r["output"]=json::array({item}); auto t=parse_tool_calls(r); assert(t.size()==1 && t[0].call_id=="c1");
- json a; a["user"]["profile"]["age"]=42; assert(dotted_int(a,"user.profile.age")==42);
- auto c=build_tool_continuation("r1",{{"c1","{\"ok\":true}"}},true); assert(c["input"][0]["type"]=="function_call_output");
- std::string sse="event: response.output_text.delta\ndata: {\"delta\":\"Hi\"}\n\n"; SseParser p; int n=0;
- p.feed(sse.data(),sse.size(),[&](auto e,auto d){assert(e=="response.output_text.delta");assert(d.find("Hi")!=std::string::npos);n++;}); assert(n==1);
- std::cout<<"PASS: request builder, tool parsing, dotted args, continuation, SSE parser\n";
+    test_request_and_structured_output();
+    test_multiple_tool_calls_and_continuation();
+    test_dotted_edge_cases();
+    test_usage_and_sse_chunks();
+    std::cout << "PASS: structured schema, multiple tools, paired continuations, dotted edge cases, usage, chunked SSE\n";
 }

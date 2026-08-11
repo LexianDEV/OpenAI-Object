@@ -1,0 +1,88 @@
+#include "resource.h"
+#include "sdk/Inc/ccx.h"
+#include <windows.h>
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+KPX_MAGICNUMBER RCDATA MOVEABLE PURE BEGIN 0x2516, 0x5908 END
+MN_CONDITIONS MENU BEGIN POPUP "OpenAI" BEGIN
+MENUITEM "Response started", IDMN_CND_STARTED
+MENUITEM "Response completed", IDMN_CND_COMPLETED
+MENUITEM "Response failed", IDMN_CND_FAILED
+MENUITEM "Tool call available", IDMN_CND_TOOL
+END END
+MN_ACTIONS MENU BEGIN POPUP "OpenAI" BEGIN
+MENUITEM "Set API key", IDMN_ACT_SETKEY
+MENUITEM "Set base URL", IDMN_ACT_SETBASE
+MENUITEM "Set model", IDMN_ACT_SETMODEL
+MENUITEM "Set instructions", IDMN_ACT_SETINSTR
+MENUITEM "Set reasoning effort", IDMN_ACT_SETREASON
+MENUITEM "Set max output tokens", IDMN_ACT_SETMAX
+MENUITEM "Send text", IDMN_ACT_SENDTEXT
+MENUITEM "Send raw JSON", IDMN_ACT_SENDRAW
+MENUITEM "Cancel", IDMN_ACT_CANCEL
+MENUITEM "Add function tool", IDMN_ACT_ADDTOOL
+MENUITEM "Remove function tool", IDMN_ACT_REMOVETOOL
+MENUITEM "Clear function tools", IDMN_ACT_CLEARTOOLS
+MENUITEM "Submit tool result", IDMN_ACT_SUBMIT
+MENUITEM "Set response JSON schema", IDMN_ACT_SCHEMA
+MENUITEM "Enable structured output", IDMN_ACT_STRUCTURED
+END END
+MN_EXPRESSIONS MENU BEGIN POPUP "OpenAI" BEGIN
+MENUITEM "Response text", IDMN_EXP_TEXT
+MENUITEM "Error message", IDMN_EXP_ERROR
+MENUITEM "Response ID", IDMN_EXP_ID
+MENUITEM "Status", IDMN_EXP_STATUS
+MENUITEM "Raw JSON", IDMN_EXP_RAW
+MENUITEM "Structured response JSON", IDMN_EXP_STRUCTURED
+MENUITEM "Tool name", IDMN_EXP_TOOLNAME
+MENUITEM "Tool call ID", IDMN_EXP_CALLID
+MENUITEM "Tool arguments", IDMN_EXP_ARGS
+MENUITEM "Tool argument string", IDMN_EXP_ARGSTRING
+MENUITEM "Tool argument number", IDMN_EXP_ARGNUMBER
+MENUITEM "Tool argument integer", IDMN_EXP_ARGINT
+MENUITEM "Tool argument boolean", IDMN_EXP_ARGBOOL
+MENUITEM "Input tokens", IDMN_EXP_INPUT
+MENUITEM "Output tokens", IDMN_EXP_OUTPUT
+END END
+STRINGTABLE BEGIN
+KPX_MARK "MF2"
+KPX_NAME "OpenAI Object"
+IDST_OBJNAME "OpenAI Object"
+IDST_AUTHOR "OpenAI-Object contributors"
+IDST_COPYRIGHT "MIT License"
+IDST_COMMENT "OpenAI Responses API extension for Clickteam Fusion 2.5"
+IDST_HTTP "https://github.com/Lexian-droid/OpenAI-Object"
+M_CND_STARTED "On response started"
+M_CND_COMPLETED "On response completed"
+M_CND_FAILED "On response failed"
+M_CND_TOOL "On tool call"
+M_ACT_SETKEY "Set API key to %0"
+M_ACT_SETBASE "Set base URL to %0"
+M_ACT_SETMODEL "Set model to %0"
+M_ACT_SETINSTR "Set instructions to %0"
+M_ACT_SETREASON "Set reasoning effort to %0"
+M_ACT_SETMAX "Set max output tokens to %0"
+M_ACT_SENDTEXT "Send text %0"
+M_ACT_SENDRAW "Send raw JSON %0"
+M_ACT_CANCEL "Cancel current request"
+M_ACT_ADDTOOL "Add function tool %0 description %1 schema %2"
+M_ACT_REMOVETOOL "Remove function tool %0"
+M_ACT_CLEARTOOLS "Clear function tools"
+M_ACT_SUBMIT "Submit tool result %0 output %1"
+M_ACT_SCHEMA "Set response JSON schema to %0"
+M_ACT_STRUCTURED "Enable structured output"
+M_EXP_TEXT "ResponseText$("
+M_EXP_ERROR "ErrorMessage$("
+M_EXP_ID "ResponseId$("
+M_EXP_STATUS "Status$("
+M_EXP_RAW "RawJson$("
+M_EXP_STRUCTURED "StructuredResponseJson$("
+M_EXP_TOOLNAME "ToolName$("
+M_EXP_CALLID "ToolCallId$("
+M_EXP_ARGS "ToolArguments$("
+M_EXP_ARGSTRING "ToolArgumentString$(%0)"
+M_EXP_ARGNUMBER "ToolArgumentNumber(%0)"
+M_EXP_ARGINT "ToolArgumentInt(%0)"
+M_EXP_ARGBOOL "ToolArgumentBool(%0)"
+M_EXP_INPUT "InputTokens("
+M_EXP_OUTPUT "OutputTokens("
+END

@@ -1,15 +1,196 @@
 #include "common.h"
+#include "http_transport.hpp"
 #include "openai_core.hpp"
+#include <algorithm>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <thread>
-#include "http_transport.hpp"
+
 using namespace openai_object;
-struct State { Settings s; std::string response,error,text,raw,toolName,toolId,toolArgs,stream; std::atomic_bool cancel{false}; std::mutex m; };
-short WINAPI CreateRunObject(LPRDATA r,LPEDATA e,fpcob c){r->state=new std::shared_ptr<State>(std::make_shared<State>());return 0;} short WINAPI DestroyRunObject(LPRDATA r,long){delete (std::shared_ptr<State>*)r->state;return 0;} ushort WINAPI GetRunObjectDataSize(fprh,LPEDATA){return sizeof(RUNDATA);} short WINAPI HandleRunObject(LPRDATA){return 0;} short WINAPI DisplayRunObject(LPRDATA){return 0;} short WINAPI PauseRunObject(LPRDATA){return 0;} short WINAPI ContinueRunObject(LPRDATA){return 0;}
-static std::shared_ptr<State> SP(LPRDATA r){return *(std::shared_ptr<State>*)r->state;} static State*S(LPRDATA r){return SP(r).get();}
-static void send(LPRDATA r,const std::string& text,bool raw){auto st=SP(r);std::thread([st,text,raw]{json j;try{j=raw?build_raw_request(st->s,text):build_text_request(st->s,text);HttpTransport h;auto x=h.post(st->s.base_url+"/responses",auth_key(st->s.api_key),j.dump(),&st->cancel);std::lock_guard<std::mutex>g(st->m);st->raw=x.body;if(x.status>=200&&x.status<300){auto q=json::parse(x.body);st->response=q.value("id","");st->text=q.value("output_text","");}else st->error=x.error.empty()?x.body:x.error;}catch(const std::exception&e){std::lock_guard<std::mutex>g(st->m);st->error=e.what();}}).detach();}
-short WINAPI ActSetKey(LPRDATA r,long p,long){S(r)->s.api_key=auth_key((LPCTSTR)p);return 0;} short WINAPI ActSetBase(LPRDATA r,long p,long){S(r)->s.base_url=(LPCTSTR)p;return 0;} short WINAPI ActSetModel(LPRDATA r,long p,long){S(r)->s.model=(LPCTSTR)p;return 0;} short WINAPI ActSetInstr(LPRDATA r,long p,long){S(r)->s.instructions=(LPCTSTR)p;return 0;} short WINAPI ActSetReason(LPRDATA r,long p,long){S(r)->s.reasoning_effort=(LPCTSTR)p;return 0;} short WINAPI ActSetMax(LPRDATA r,long p,long){S(r)->s.max_output_tokens=(int)p;return 0;} short WINAPI ActCancel(LPRDATA r,long,long){S(r)->cancel=true;return 0;} short WINAPI ActSendText(LPRDATA r,long p,long){S(r)->cancel=false;send(r,(LPCTSTR)p,false);return 0;} short WINAPI ActSendRaw(LPRDATA r,long p,long){S(r)->cancel=false;send(r,(LPCTSTR)p,true);return 0;}
-long WINAPI ExpString(LPRDATA r,long){r->rHo.hoFlags|=HOF_STRING;return (long)S(r)->response.c_str();} long WINAPI ExpErr(LPRDATA r,long){r->rHo.hoFlags|=HOF_STRING;return (long)S(r)->error.c_str();} long WINAPI ExpText(LPRDATA r,long){r->rHo.hoFlags|=HOF_STRING;return (long)S(r)->text.c_str();} long WINAPI ExpId(LPRDATA r,long){r->rHo.hoFlags|=HOF_STRING;return (long)S(r)->raw.c_str();}
-short conditionsInfos[]={0,0,0,0,0}; short actionsInfos[]={0,0,ACT_SET_KEY,0,1,PARAM_EXPSTRING,0, 0,0,ACT_SEND_TEXT,0,1,PARAM_EXPSTRING,0, 0}; short expressionsInfos[]={0,0,EXP_RESPONSE,EXPFLAG_STRING,0,0,0,EXP_ERROR,EXPFLAG_STRING,0,0};
-long (WINAPI *ConditionJumps[])(LPRDATA,long,long)={0,0,0,0}; short (WINAPI *ActionJumps[])(LPRDATA,long,long)={ActSetKey,0,ActSetModel,ActSetInstr,ActSetReason,ActSetMax,ActSendText,ActSendRaw,ActCancel,0,0,0,0,0}; long (WINAPI *ExpressionJumps[])(LPRDATA,long)={ExpString,ExpErr,ExpText,ExpId,ExpString,ExpString,ExpString,ExpString,ExpString,ExpString,ExpString,ExpString,ExpString,ExpString,ExpString,0};
+
+extern "C" {
+
+enum class EventKind { Started, Completed, Failed, ToolCall };
+struct Event { EventKind kind; std::string text; };
+struct State {
+    Settings settings;
+    std::atomic_bool cancel{false};
+    std::mutex mutex;
+    std::deque<Event> events;
+    std::string response_id, status, error, error_code, raw_json, response_text;
+    std::string structured_response_json;
+    std::string tool_name, tool_call_id, tool_arguments;
+    std::string previous_response_id;
+    Usage usage;
+    json tool_arguments_json = json::object();
+    std::vector<ToolCall> outstanding;
+    std::vector<std::pair<std::string, std::string>> submitted_results;
+};
+
+static std::shared_ptr<State> state(LPRDATA object) {
+    return *static_cast<std::shared_ptr<State>*>(object->state);
+}
+static std::string parameter_string(LPRDATA object) {
+    LPCTSTR value = reinterpret_cast<LPCTSTR>(CNC_GetStringParameter(object));
+    return value == nullptr ? std::string() : std::string(value);
+}
+static void queue_event(State& s, EventKind kind, const std::string& text = {}) {
+    std::lock_guard<std::mutex> lock(s.mutex);
+    s.events.push_back({kind, text});
+}
+static void perform_request(const std::shared_ptr<State>& s, json request) {
+    std::thread([s, request = std::move(request)]() {
+        queue_event(*s, EventKind::Started);
+        try {
+            HttpTransport transport;
+            HttpResponse result = transport.post(s->settings.base_url + "/responses",
+                auth_key(s->settings.api_key), request.dump(), &s->cancel);
+            std::lock_guard<std::mutex> lock(s->mutex);
+            s->raw_json = result.body;
+            if (result.status < 200 || result.status >= 300) {
+                s->status = "failed";
+                s->error = result.error.empty() ? result.body : result.error;
+                s->error_code = std::to_string(result.status);
+                s->events.push_back({EventKind::Failed, s->error});
+                return;
+            }
+            json response = json::parse(result.body);
+            s->response_id = response.value("id", "");
+            s->status = response.value("status", "completed");
+            s->response_text = response.value("output_text", "");
+            s->structured_response_json = s->response_text;
+            s->usage = parse_usage(response);
+            s->outstanding = parse_tool_calls(response);
+            for (const ToolCall& call : s->outstanding) {
+                s->tool_call_id = call.call_id;
+                s->tool_name = call.name;
+                s->tool_arguments = call.arguments;
+                try { s->tool_arguments_json = json::parse(call.arguments); } catch (...) { s->tool_arguments_json = json::object(); }
+                s->events.push_back({EventKind::ToolCall, call.call_id});
+            }
+            s->events.push_back({EventKind::Completed});
+        } catch (const std::exception& exception) {
+            std::lock_guard<std::mutex> lock(s->mutex);
+            s->status = "failed";
+            s->error = exception.what();
+            s->events.push_back({EventKind::Failed, s->error});
+        }
+    }).detach();
+}
+
+short WINAPI CreateRunObject(LPRDATA object, LPEDATA, fpcob) {
+    object->state = new std::shared_ptr<State>(std::make_shared<State>());
+    return 0;
+}
+short WINAPI DestroyRunObject(LPRDATA object, long) {
+    auto shared = static_cast<std::shared_ptr<State>*>(object->state);
+    if (shared != nullptr) { (*shared)->cancel = true; delete shared; }
+    return 0;
+}
+ushort WINAPI GetRunObjectDataSize(fprh, LPEDATA) { return sizeof(RUNDATA); }
+short WINAPI HandleRunObject(LPRDATA object) {
+    auto s = state(object);
+    std::deque<Event> events;
+    { std::lock_guard<std::mutex> lock(s->mutex); events.swap(s->events); }
+    for (const Event& current : events) {
+        int condition = -1;
+        if (current.kind == EventKind::Started) condition = CND_RESPONSE_STARTED;
+        if (current.kind == EventKind::Completed) condition = CND_RESPONSE_COMPLETED;
+        if (current.kind == EventKind::Failed) condition = CND_RESPONSE_FAILED;
+        if (current.kind == EventKind::ToolCall) condition = CND_TOOL_CALL;
+        if (condition >= 0) callRunTimeFunction(object, RFUNCTION_GENERATEEVENT, condition, 0);
+    }
+    return 0;
+}
+short WINAPI DisplayRunObject(LPRDATA) { return 0; }
+short WINAPI PauseRunObject(LPRDATA) { return 0; }
+short WINAPI ContinueRunObject(LPRDATA) { return 0; }
+
+short WINAPI ActSetKey(LPRDATA o, long, long) { state(o)->settings.api_key = parameter_string(o); return 0; }
+short WINAPI ActSetBase(LPRDATA o, long, long) { state(o)->settings.base_url = parameter_string(o); return 0; }
+short WINAPI ActSetModel(LPRDATA o, long, long) { state(o)->settings.model = parameter_string(o); return 0; }
+short WINAPI ActSetInstructions(LPRDATA o, long, long) { state(o)->settings.instructions = parameter_string(o); return 0; }
+short WINAPI ActSetReasoning(LPRDATA o, long, long) { state(o)->settings.reasoning_effort = parameter_string(o); return 0; }
+short WINAPI ActSetMaxTokens(LPRDATA o, long p, long) { state(o)->settings.max_output_tokens = static_cast<int>(p); return 0; }
+short WINAPI ActCancel(LPRDATA o, long, long) { state(o)->cancel = true; return 0; }
+short WINAPI ActSetResponseSchema(LPRDATA o, long, long) {
+    auto s = state(o);
+    try {
+        json schema = json::parse(parameter_string(o));
+        s->settings.response_format = json{
+            {"type", "json_schema"},
+            {"name", "response"},
+            {"strict", true},
+            {"schema", schema}
+        };
+    } catch (...) {
+        s->settings.response_format = nullptr;
+    }
+    return 0;
+}
+short WINAPI ActEnableStructured(LPRDATA o, long p, long) {
+    auto s = state(o);
+    if (p == 0) {
+        s->settings.response_format = nullptr;
+    }
+    return 0;
+}
+short WINAPI ActSendText(LPRDATA o, long, long) { auto s = state(o); s->cancel = false; perform_request(s, build_text_request(s->settings, parameter_string(o), s->previous_response_id)); return 0; }
+short WINAPI ActSendRaw(LPRDATA o, long, long) { auto s = state(o); s->cancel = false; try { perform_request(s, build_raw_request(s->settings, parameter_string(o))); } catch (const std::exception& e) { queue_event(*s, EventKind::Failed, e.what()); } return 0; }
+short WINAPI ActClearTools(LPRDATA o, long, long) { state(o)->settings.tools.clear(); return 0; }
+short WINAPI ActAddTool(LPRDATA o, long, long) { auto s = state(o); std::string name = parameter_string(o); std::string description = parameter_string(o); std::string schema = parameter_string(o); ToolDefinition tool{name, description}; try { tool.parameters = json::parse(schema); } catch (...) {} s->settings.tools.push_back(tool); return 0; }
+short WINAPI ActRemoveTool(LPRDATA o, long, long) { auto s = state(o); std::string name = parameter_string(o); s->settings.tools.erase(std::remove_if(s->settings.tools.begin(), s->settings.tools.end(), [&](const ToolDefinition& t) { return t.name == name; }), s->settings.tools.end()); return 0; }
+short WINAPI ActSubmitTool(LPRDATA o, long, long) {
+    auto s = state(o);
+    std::string id = parameter_string(o);
+    std::string output = parameter_string(o);
+    auto it = std::find_if(s->outstanding.begin(), s->outstanding.end(), [&](const ToolCall& call) { return call.call_id == id; });
+    if (it == s->outstanding.end()) return 0;
+    s->outstanding.erase(it);
+    s->submitted_results.push_back({id, output});
+    if (s->outstanding.empty()) {
+        auto results = s->submitted_results;
+        s->submitted_results.clear();
+        perform_request(s, build_tool_continuation(s->response_id, results, false));
+    }
+    return 0;
+}
+
+static long string_expression(LPRDATA o, const std::string& value) { o->rHo.hoFlags |= HOF_STRING; return reinterpret_cast<long>(value.c_str()); }
+long WINAPI ExpResponseText(LPRDATA o, long) { return string_expression(o, state(o)->response_text); }
+long WINAPI ExpResponseId(LPRDATA o, long) { return string_expression(o, state(o)->response_id); }
+long WINAPI ExpError(LPRDATA o, long) { return string_expression(o, state(o)->error); }
+long WINAPI ExpRaw(LPRDATA o, long) { return string_expression(o, state(o)->raw_json); }
+long WINAPI ExpToolName(LPRDATA o, long) { return string_expression(o, state(o)->tool_name); }
+long WINAPI ExpToolCallId(LPRDATA o, long) { return string_expression(o, state(o)->tool_call_id); }
+long WINAPI ExpToolArguments(LPRDATA o, long) { return string_expression(o, state(o)->tool_arguments); }
+long WINAPI ExpToolArgumentString(LPRDATA o, long) { auto s = state(o); return string_expression(o, dotted_string(s->tool_arguments_json, parameter_string(o))); }
+long WINAPI ExpToolArgumentNumber(LPRDATA o, long) { return static_cast<long>(dotted_number(state(o)->tool_arguments_json, parameter_string(o))); }
+long WINAPI ExpToolArgumentInt(LPRDATA o, long) { return dotted_int(state(o)->tool_arguments_json, parameter_string(o)); }
+long WINAPI ExpToolArgumentBool(LPRDATA o, long) { return dotted_bool(state(o)->tool_arguments_json, parameter_string(o)) ? 1 : 0; }
+long WINAPI ExpUsageInput(LPRDATA o, long) { return state(o)->usage.input_tokens; }
+long WINAPI ExpUsageOutput(LPRDATA o, long) { return state(o)->usage.output_tokens; }
+long WINAPI ExpStatus(LPRDATA o, long) { return string_expression(o, state(o)->status); }
+long WINAPI ExpStructuredJson(LPRDATA o, long) {
+    return string_expression(o, state(o)->structured_response_json);
+}
+
+long WINAPI CndEvent(LPRDATA object, long, long) { return (object->rHo.hoFlags & HOF_TRUEEVENT) != 0; }
+long (WINAPI *ConditionJumps[])(LPRDATA, long, long) = {
+    CndEvent, CndEvent, CndEvent, CndEvent, nullptr
+};
+short (WINAPI *ActionJumps[])(LPRDATA, long, long) = {
+    ActSetKey, ActSetBase, ActSetModel, ActSetInstructions, ActSetReasoning,
+    ActSetMaxTokens, ActSendText, ActSendRaw, ActCancel, ActAddTool,
+    ActRemoveTool, ActClearTools, ActSubmitTool, ActSetResponseSchema,
+    ActEnableStructured, nullptr
+};
+long (WINAPI *ExpressionJumps[])(LPRDATA, long) = {
+    ExpResponseText, ExpError, ExpResponseId, ExpStatus, ExpRaw, ExpToolName,
+    ExpToolCallId, ExpToolArguments, ExpToolArgumentString,
+    ExpToolArgumentNumber, ExpToolArgumentInt, ExpToolArgumentBool,
+    ExpUsageInput, ExpUsageOutput, ExpStructuredJson, nullptr
+};
+
+} // extern "C"

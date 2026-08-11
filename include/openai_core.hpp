@@ -1,20 +1,77 @@
 #pragma once
-#include <string>
-#include <vector>
-#include <map>
+
 #include <functional>
-#include <atomic>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "../vendor/json.hpp"
+
 namespace openai_object {
-using json=nlohmann::json;
-struct ToolCall { std::string call_id,name,arguments; };
-struct Settings { std::string api_key,base_url="https://api.openai.com/v1",model="gpt-4.1-mini",instructions,reasoning_effort; int max_output_tokens=0; };
+
+using json = nlohmann::json;
+
+struct ToolDefinition {
+    std::string name;
+    std::string description;
+    json parameters = json::object();
+};
+
+struct ToolCall {
+    std::string call_id;
+    std::string name;
+    std::string arguments;
+};
+
+struct Usage {
+    int input_tokens = 0;
+    int output_tokens = 0;
+    int total_tokens = 0;
+};
+
+struct Settings {
+    std::string api_key;
+    std::string base_url = "https://api.openai.com/v1";
+    std::string model = "gpt-4.1-mini";
+    std::string instructions;
+    std::string reasoning_effort;
+    int max_output_tokens = 0;
+    std::vector<ToolDefinition> tools;
+    bool web_search = false;
+
+    // This is the value of Responses API text.format. A null value disables it.
+    json response_format;
+};
+
 std::string auth_key(const std::string& explicit_key);
-json build_text_request(const Settings&,const std::string&,const std::string& previous="");
-json build_raw_request(const Settings&,const std::string& raw);
-json build_tool_continuation(const std::string& previous,const std::vector<std::pair<std::string,std::string>>& results,bool json_results);
+json build_text_request(const Settings&, const std::string&, const std::string& previous = "");
+json build_raw_request(const Settings&, const std::string& raw);
+json build_tool_continuation(
+    const std::string& previous,
+    const std::vector<std::pair<std::string, std::string>>& results,
+    bool json_results = false);
 std::vector<ToolCall> parse_tool_calls(const json& response);
-const json* dotted(const json& value,const std::string& path);
-std::string dotted_string(const json&,const std::string&); double dotted_number(const json&,const std::string&,double fallback=0); int dotted_int(const json&,const std::string&,int fallback=0); bool dotted_bool(const json&,const std::string&,bool fallback=false);
-class SseParser { std::string buf_,event_,data_; public: using Callback=std::function<void(const std::string&,const std::string&)>; void feed(const char*,size_t,const Callback&); void finish(const Callback&); private: void line(const std::string&,const Callback&); };
-}
+Usage parse_usage(const json& response);
+const json* dotted(const json&, const std::string& path);
+std::string dotted_string(const json&, const std::string& path);
+double dotted_number(const json&, const std::string& path, double fallback = 0);
+int dotted_int(const json&, const std::string& path, int fallback = 0);
+bool dotted_bool(const json&, const std::string& path, bool fallback = false);
+
+// Framing helper retained for tests and future transport work. The current
+// WinHTTP request path is deliberately non-streaming (see LIMITATIONS.md).
+class SseParser {
+public:
+    using Callback = std::function<void(const std::string&, const std::string&)>;
+
+    void feed(const char*, size_t, const Callback&);
+    void finish(const Callback&);
+
+private:
+    void line(const std::string&, const Callback&);
+    std::string buffer_;
+    std::string event_;
+    std::string data_;
+};
+
+} // namespace openai_object

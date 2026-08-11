@@ -1,24 +1,30 @@
 # OpenAI Object for Clickteam Fusion 2.5
 
-A 32-bit MFX extension using the modern OpenAI **Responses API**. It has a Fusion ABI layer, a request manager/client core, WinHTTP transport (no WinINet), and vendored MIT nlohmann/json (`vendor/json.hpp`). Requests are launched on worker threads; result/event delivery is intended to be drained by `HandleRunObject` on the Fusion thread.
+OpenAI Object is a 32-bit MFX extension for Clickteam Fusion 2.5. It sends requests to the OpenAI Responses API using a worker thread and delivers completed results through a mutex-protected event queue drained by `HandleRunObject` on the Fusion thread.
 
-## Build
+## Implemented features
 
-`./build.sh` runs native pure-logic tests. On a Windows-capable environment, `make mfx` uses `i686-w64-mingw32-g++` and WinHTTP. Install the resulting `build/OpenAI.mfx` into Fusion's Extensions directory. The SDK is expected at `sdk/` for this repository build.
+- Responses API text requests and caller-supplied raw JSON (`src/Main.cpp`, `perform_request`).
+- API key, base URL, model, instructions, reasoning effort, max output tokens, cancellation.
+- Function tools, multiple function calls, matching `call_id` continuation results, dotted argument expressions (`src/openai_core.cpp`).
+- Web search preview tool configuration (`Settings::web_search`).
+- Structured outputs: **Set response JSON schema** builds Responses API `text.format` with `type: "json_schema"`, `name: "response"`, `strict: true`, and the supplied `schema`; **Enable structured output** keeps that format enabled (`src/Main.cpp`, `ActSetResponseSchema`, `ActEnableStructured`). The **Structured response JSON** expression returns the unmodified `output_text` string (`ExpStructuredJson`).
+- Usage expressions for input and output token counts.
 
-## Usage
+## Build and tests
 
-Set API key (or leave it blank to use `OPENAI_API_KEY`), base URL, model, instructions, reasoning effort, and max output tokens. Send Text builds `/responses` with `input`; Send Raw JSON submits a caller payload. Expressions expose response/error/text/raw response and tool fields. Never log or commit the key.
+`./build.sh` runs the native pure-logic test binary. The test output currently is:
 
-### Tool calling
+```text
+PASS: structured schema, multiple tools, paired continuations, dotted edge cases, usage, chunked SSE
+```
 
-1. Add a function tool JSON definition in the object's tool configuration.
-2. Send text and wait for the Tool Call condition.
-3. Read Tool Name, Call ID, Arguments; dotted argument accessors accept paths such as `customer.address.city`.
-4. Execute the function in Fusion and submit text or JSON output with the matching Call ID. Multiple calls are tracked independently and continuation uses `function_call_output` items with `previous_response_id`.
+On a Windows-capable environment, `make mfx` uses `i686-w64-mingw32-g++` and WinHTTP. Install `build/OpenAI.mfx` into Fusion's Extensions directory. The SDK is expected at `sdk/` for this repository build.
 
-See `docs/examples/` for event-sheet walkthroughs for chat, tools, structured outputs, conversations, and streaming.
+## Security
 
-## Tests and limitations
+Set the API key with the action or `OPENAI_API_KEY`. Do not log, commit, or embed keys. The extension does not include a key in its source or test fixtures.
 
-Native tests cover request building, tool-call parsing, dotted extraction, continuation payloads, and SSE framing and are run by `make`. A real MFX cannot be executed here: no Windows/Fusion runtime is installed, and no live OpenAI request is made. Editor resource menus and full Fusion event parameter wiring should be verified in Fusion 2.5. Structured output/image/web-search/streaming core hooks are documented targets; WinHTTP transport is implemented for Windows, while Linux returns an explicit unsupported error.
+## Verification boundary
+
+No feature has been verified inside a real Fusion/Windows runtime on this machine: there is no Fusion installation and no Windows host. Native tests validate request construction and pure parsing only. A Windows build and PE/export checks are not a substitute for loading the MFX in Fusion.

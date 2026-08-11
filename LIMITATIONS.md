@@ -1,3 +1,7 @@
-# LIMITATIONS
+# Limitations
 
-This environment has no Windows loader or Clickteam Fusion 2.5 installation, so MFX loading, event editor menus, editor resource rendering, and runtime ABI behavior are untested. Native tests deliberately do not contact OpenAI. WinHTTP is compiled only for Windows. The pure core includes SSE framing and Responses request/tool continuation logic; full streamed network integration and optional image/web-search/structured-output editor actions require validation in Fusion before production use.
+- This machine has no Windows host and no Clickteam Fusion 2.5 installation. MFX loading, editor menus, event parameter wiring, and runtime ABI behavior are therefore **unverified**.
+- The WinHTTP transport is non-streaming. It reads the complete response after `WinHttpReceiveResponse`; no `stream: true`, `Accept: text/event-stream`, incremental callback, streamed-text condition, or streamed-text expression is exposed by the extension. `SseParser` remains a tested framing helper only and is not connected to the network transport.
+- Image input is not implemented. There are no image URL, file, or base64 actions, and no `input_image` request parts.
+- Structured output is implemented only through the JSON-schema action and Responses request builder. The schema is not validated locally against JSON Schema; invalid JSON passed to the action disables the format. The structured expression preserves the API's raw `output_text` string; it does not pretty-print or reinterpret it.
+- Native tests never contact OpenAI. Live API behavior, credentials, rate limits, and model availability remain unverified.
