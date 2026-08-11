@@ -1,5 +1,5 @@
 #include "resource.h"
-#include "sdk/Inc/ccx.h"
+#include "sdk/Inc/Ccx.h"
 #include <windows.h>
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 KPX_MAGICNUMBER RCDATA MOVEABLE PURE BEGIN 0x2516, 0x5908 END

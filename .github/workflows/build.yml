@@ -1,0 +1,76 @@
+name: Build OpenAI Fusion 2.5 Extension
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build .mfx (32-bit Windows)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install MinGW-w64 cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64 make g++
+
+      - name: Show toolchain versions
+        run: |
+          g++ --version | head -1
+          i686-w64-mingw32-g++ --version | head -1
+          i686-w64-mingw32-windres --version | head -1
+
+      # `make` builds and immediately runs build/native-tests (see Makefile).
+      # A non-zero exit from either compilation or the test binary fails the job.
+      - name: Build and run native tests
+        run: make
+
+      - name: Build 32-bit Windows .mfx extension
+        run: make mfx
+
+      - name: Verify build output
+        run: |
+          set -eu
+          test -f build/OpenAI.mfx
+
+          echo "--- file type ---"
+          file build/OpenAI.mfx
+          file build/OpenAI.mfx | grep -q 'PE32 executable (DLL)'
+          file build/OpenAI.mfx | grep -q 'Intel 80386'
+
+          echo "--- resource section (Ext.rc must be linked in) ---"
+          i686-w64-mingw32-objdump -h build/OpenAI.mfx | grep -q '\.rsrc'
+
+          echo "--- required Fusion SDK exports ---"
+          i686-w64-mingw32-objdump -p build/OpenAI.mfx > /tmp/exports.txt
+          for sym in GetInfos GetRunObjectInfos CreateRunObject DestroyRunObject \
+                     HandleRunObject DisplayRunObject GetObjInfos EditObject \
+                     CreateObject LoadObject UnloadObject Initialize Free; do
+            grep -q "\b${sym}\b" /tmp/exports.txt || { echo "missing export: ${sym}"; exit 1; }
+          done
+
+          echo "All build output checks passed."
+
+      - name: Stage artifact contents
+        run: |
+          set -eu
+          mkdir -p artifact/Extensions artifact/docs
+          # The .mfx is the only file Fusion needs; it goes in Fusion's Extensions folder.
+          cp build/OpenAI.mfx artifact/Extensions/
+          cp README.md LIMITATIONS.md artifact/
+          cp -r docs/examples artifact/docs/
+          cp OpenAI.def artifact/
+          ls -R artifact
+
+      - name: Upload extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenAI-Fusion-2.5
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 90

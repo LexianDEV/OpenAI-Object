@@ -19,7 +19,23 @@ OpenAI Object is a 32-bit MFX extension for Clickteam Fusion 2.5. It sends reque
 PASS: structured schema, multiple tools, paired continuations, dotted edge cases, usage, chunked SSE
 ```
 
-On a Windows-capable environment, `make mfx` uses `i686-w64-mingw32-g++` and WinHTTP. Install `build/OpenAI.mfx` into Fusion's Extensions directory. The SDK is expected at `sdk/` for this repository build.
+`make mfx` cross-compiles the 32-bit Windows extension with `i686-w64-mingw32-g++`, compiles `Ext.rc` with `windres`, links `OpenAI.def` for the ordinal-correct Fusion exports, and links against WinHTTP. Install `build/OpenAI.mfx` into Fusion's `Extensions` directory. The SDK is expected at `sdk/` for this repository build.
+
+## Continuous integration
+
+`.github/workflows/build.yml` runs on every push, pull request, and manual dispatch. It installs the MinGW-w64 cross toolchain, runs `make` (which compiles *and executes* the native tests), then `make mfx`, and verifies the output is a 32-bit PE DLL containing a `.rsrc` section and every required Fusion SDK export. Any failure fails the workflow and no artifact is produced.
+
+Each successful run uploads a downloadable artifact named **`OpenAI-Fusion-2.5`** containing:
+
+```text
+Extensions/OpenAI.mfx   <- copy into Fusion's Extensions folder
+README.md
+LIMITATIONS.md
+OpenAI.def
+docs/examples/
+```
+
+The workflow is artifact-only: it creates no releases and no tags.
 
 ## Security
 
