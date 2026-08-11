@@ -67,8 +67,12 @@ jobs:
           cp OpenAI.def artifact/
           ls -R artifact
 
+      # NOTE: upload-artifact@v4 (and @actions/artifact v2+) refuse to run on
+      # GHES-style servers. Gitea Actions reports itself as GHES, so v4 fails
+      # with GHESNotSupportedError. v3 uses the older artifact protocol that
+      # Gitea implements, so pin to v3 here.
       - name: Upload extension artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v3
         with:
           name: OpenAI-Fusion-2.5
           path: artifact/
