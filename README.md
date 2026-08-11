@@ -21,6 +21,20 @@ PASS: structured schema, multiple tools, paired continuations, dotted edge cases
 
 `make mfx` cross-compiles the 32-bit Windows extension with `i686-w64-mingw32-g++`, compiles `Ext.rc` with `windres`, links `OpenAI.def` for the ordinal-correct Fusion exports, and links against WinHTTP. Install `build/OpenAI.mfx` into Fusion's `Extensions` directory. The SDK is expected at `sdk/` for this repository build.
 
+## Action / Condition / Expression registration
+
+Fusion locates the extension's three event-editor menus by **numeric resource id**, not by menu name. The SDK fixes the order (`sdk/Extensions/Template/Resource.h`, `sdk/Extensions/Simple Text/resource.h`):
+
+```text
+MN_ACTIONS      20000
+MN_CONDITIONS   20001
+MN_EXPRESSIONS  20002
+```
+
+If `MN_ACTIONS` and `MN_CONDITIONS` are swapped, Fusion shows the conditions under **New Action** and the actions under **New Condition**. Nothing in the C code fails: the `actionsInfos` / `conditionsInfos` tables and the jump tables stay correct and the build succeeds, so the fault is only visible once the MFX is loaded in Fusion.
+
+`tools/check_registration.py` guards this. It runs as part of both `make` and `make mfx` and fails the build if the menu ids drift from the SDK values, if a menu contains items from the wrong category, if a registration table references ids or codes outside its namespace, or if a table's entry count disagrees with the `*_LAST` macro reported through `GetRunObjectInfos`.
+
 ## Continuous integration
 
 `.github/workflows/build.yml` runs on every push, pull request, and manual dispatch. It installs the MinGW-w64 cross toolchain, runs `make` (which compiles *and executes* the native tests), then `make mfx`, and verifies the output is a 32-bit PE DLL containing a `.rsrc` section and every required Fusion SDK export. Any failure fails the workflow and no artifact is produced.
@@ -44,3 +58,5 @@ Set the API key with the action or `OPENAI_API_KEY`. Do not log, commit, or embe
 ## Verification boundary
 
 No feature has been verified inside a real Fusion/Windows runtime on this machine: there is no Fusion installation and no Windows host. Native tests validate request construction and pure parsing only. A Windows build and PE/export checks are not a substitute for loading the MFX in Fusion.
+
+The reversed Action/Condition menu bug is a concrete example of that gap: the code compiled, linked, exported correctly and passed every automated check, yet presented the wrong categories in the Fusion event editor. It was found only by loading the MFX in a real Fusion 2.5 installation. The menu ids are now verified by decoding the `.rsrc` directory of the built binary, but runtime behaviour (event firing, parameter passing, expression return types) still requires testing in Fusion.

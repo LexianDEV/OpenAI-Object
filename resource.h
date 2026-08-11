@@ -3,8 +3,13 @@
 #define IDST_COPYRIGHT 130
 #define IDST_COMMENT 131
 #define IDST_HTTP 132
-#define MN_CONDITIONS 20000
-#define MN_ACTIONS 20001
+/* Fusion locates these menus by their NUMERIC resource id, not by name.
+ * The SDK fixes the order as ACTIONS=20000, CONDITIONS=20001, EXPRESSIONS=20002
+ * (see sdk/Extensions/Template/Resource.h and Simple Text/resource.h).
+ * These values were previously swapped, which made Fusion show the condition
+ * menu under "New Action" and vice versa. Do not reorder these. */
+#define MN_ACTIONS 20000
+#define MN_CONDITIONS 20001
 #define MN_EXPRESSIONS 20002
 #define IDMN_CND_STARTED 26000
 #define IDMN_CND_COMPLETED 26001

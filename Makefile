@@ -2,7 +2,13 @@ CXX?=g++
 CXXFLAGS=-std=c++17 -Iinclude -Isrc -pthread -Wall -Wextra
 CORE=src/openai_core.cpp
 
-all: build/native-tests
+all: check-registration build/native-tests
+
+# Fusion resolves menus by numeric resource id, so a swapped MN_ACTIONS /
+# MN_CONDITIONS reverses the event-editor categories without any compiler
+# error. This static check fails the build if that regresses.
+check-registration:
+	python3 tools/check_registration.py
 
 build/native-tests: tests/test_core.cpp $(CORE)
 	mkdir -p build && $(CXX) $(CXXFLAGS) $^ -o $@
@@ -13,6 +19,7 @@ WINDRES?=i686-w64-mingw32-windres
 MFXSRC=src/Main.cpp src/General.cpp src/Edittime.cpp src/openai_core.cpp src/http_transport.cpp
 
 build/Ext.res.o: Ext.rc resource.h
+	python3 tools/check_registration.py
 	mkdir -p build && $(WINDRES) -Iinclude -Isrc -I. Ext.rc -O coff -o $@
 
 mfx: build/Ext.res.o
@@ -21,4 +28,4 @@ mfx: build/Ext.res.o
 clean:
 	$(RM) -r build
 
-.PHONY: all mfx clean
+.PHONY: all mfx clean check-registration
