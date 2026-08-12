@@ -156,7 +156,7 @@ short WINAPI ActSubmitTool(LPRDATA o, long, long) {
     if (s->outstanding.empty()) {
         auto results = s->submitted_results;
         s->submitted_results.clear();
-        perform_request(s, build_tool_continuation(s->response_id, results, false));
+        perform_request(s, build_tool_continuation(s->settings, s->response_id, results, false));
     }
     return 0;
 }

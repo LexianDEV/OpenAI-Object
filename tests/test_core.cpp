@@ -87,10 +87,22 @@ static void test_multiple_tool_calls_and_continuation() {
     assert(calls[0].call_id == "call_a");
     assert(calls[1].call_id == "call_b");
 
-    json continuation = build_tool_continuation("resp_123", {
+    Settings tool_settings;
+    tool_settings.model = "test-model";
+    tool_settings.instructions = "be concise";
+    tool_settings.tools.push_back(ToolDefinition{"add_number", "adds a number", json::object()});
+
+    json continuation = build_tool_continuation(tool_settings, "resp_123", {
         {calls[0].call_id, "{\"result\":1}"},
         {calls[1].call_id, "{\"temperature\":20}"}
     }, true);
+    // A continuation is a fresh request: previous_response_id carries the
+    // conversation, but model/instructions/tools must be resent or the API
+    // returns "Missing required parameter: 'model'".
+    assert(continuation["model"] == "test-model");
+    assert(continuation["instructions"] == "be concise");
+    assert(continuation["tools"].size() == 1);
+    assert(continuation["tools"][0]["name"] == "add_number");
     assert(continuation["previous_response_id"] == "resp_123");
     assert(continuation["input"].size() == 2);
     assert(continuation["input"][0]["call_id"] == "call_a");

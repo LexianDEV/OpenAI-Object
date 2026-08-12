@@ -61,11 +61,20 @@ json build_raw_request(const Settings& settings, const std::string& raw) {
     return request;
 }
 
+// A continuation is a NEW Responses API request, not a resumption of the old
+// one. "previous_response_id" only links conversation state; it does not carry
+// over model, instructions or tools. So the continuation must be built with the
+// same common settings as any other request, otherwise the API rejects it with
+// "Missing required parameter: 'model'" and the tool round-trip dies.
 json build_tool_continuation(
+    const Settings& settings,
     const std::string& previous,
     const std::vector<std::pair<std::string, std::string>>& results,
     bool json_results) {
-    json request{{"previous_response_id", previous}, {"input", json::array()}};
+    json request;
+    add_common(settings, request);
+    request["previous_response_id"] = previous;
+    request["input"] = json::array();
     for (const auto& result : results) {
         json output = result.second;
         if (json_results) {

@@ -47,6 +47,7 @@ std::string auth_key(const std::string& explicit_key);
 json build_text_request(const Settings&, const std::string&, const std::string& previous = "");
 json build_raw_request(const Settings&, const std::string& raw);
 json build_tool_continuation(
+    const Settings& settings,
     const std::string& previous,
     const std::vector<std::pair<std::string, std::string>>& results,
     bool json_results = false);
