@@ -341,16 +341,26 @@ void WINAPI GetExpressionParam(mv*, short code, short param, LPTSTR strBuf, shor
     }
 }
 
+// The object is fixed-size. The SDK mechanism for this is simply to NOT export
+// SetEditSize (@99): Fusion only offers resize handles / applies a new size when
+// the extension provides that entry point (see the Template's Edittime.cpp,
+// where SetEditSize and its .def line are commented out for non-resizable
+// objects). Exporting it, as we briefly did, is what made the object resizable.
+#define OBJ_FIXED_SIZE 32
+
 // Fusion asks for the object's editor rectangle before drawing it. Without
 // this export the frame editor falls back to a default box, so the EXO_IMAGE
-// bitmap is never scaled/placed correctly.
+// bitmap is never scaled/placed correctly. We always report 32x32 and also
+// repair edPtr, so MFAs saved while the object was resizable snap back to the
+// locked size on reopen instead of keeping a stale width/height.
 void WINAPI GetObjectRect(mv*, RECT FAR* rc, fpLevObj, LPEDATA data) {
-    rc->right = rc->left + data->nWidth;
-    rc->bottom = rc->top + data->nHeight;
+    data->nWidth = OBJ_FIXED_SIZE;
+    data->nHeight = OBJ_FIXED_SIZE;
+    rc->right = rc->left + OBJ_FIXED_SIZE;
+    rc->bottom = rc->top + OBJ_FIXED_SIZE;
 }
-int WINAPI CreateObject(mv*, fpLevObj, LPEDATA data) { data->nWidth = 32; data->nHeight = 32; return 0; }
+int WINAPI CreateObject(mv*, fpLevObj, LPEDATA data) { data->nWidth = OBJ_FIXED_SIZE; data->nHeight = OBJ_FIXED_SIZE; return 0; }
 BOOL WINAPI EditObject(mv*, fpObjInfo, fpLevObj, LPEDATA) { return FALSE; }
-BOOL WINAPI SetEditSize(LPMV, LPEDATA data, int width, int height) { data->nWidth = width; data->nHeight = height; return TRUE; }
 void WINAPI PutObject(mv*, fpLevObj, LPEDATA, ushort) {}
 void WINAPI RemoveObject(mv*, fpLevObj, LPEDATA, ushort) {}
 void WINAPI GetObjInfos(mv*, LPEDATA, LPTSTR name, LPTSTR author, LPTSTR copyright, LPTSTR comment, LPTSTR url) {

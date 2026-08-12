@@ -10,7 +10,8 @@ EXPORTS
 ; Frame-editor instance drawing: Fusion needs the object rect to blit the
 ; EXO_IMAGE bitmap; without it a placed object shows as an empty box.
  GetObjectRect @19
- SetEditSize @99
+; SetEditSize @99 is deliberately NOT exported: the object is fixed 32x32 and
+; exporting it is what lets Fusion resize the object via the frame-editor handles.
  GetObjInfos @36
  CreateRunObject @50
  DestroyRunObject @51

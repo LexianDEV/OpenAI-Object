@@ -98,6 +98,14 @@ def read_exports(path):
     return exports
 
 
+# Entry points that must NOT be exported. Fusion decides an extension object is
+# resizable purely by whether SetEditSize (@99) exists; exporting it gives the
+# frame editor working resize handles. The OpenAI Object is fixed 32x32.
+FORBIDDEN = {
+    "SetEditSize": "object must stay fixed 32x32; exporting @99 makes it resizable",
+}
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: verify_mfx_exports.py <path-to-.mfx>")
@@ -115,6 +123,12 @@ def main():
             )
         else:
             print(f"  OK  {name:26} @{expected}")
+
+    for name, why in sorted(FORBIDDEN.items()):
+        if name in exports:
+            errors.append(f"{name} is exported but must not be: {why}")
+        else:
+            print(f"  OK  {name:26} absent (fixed-size object)")
 
     if errors:
         print("\nMFX export ordinal verification FAILED:\n")
