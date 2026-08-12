@@ -8,6 +8,7 @@ all: check-registration build/native-tests
 # MN_CONDITIONS reverses the event-editor categories without any compiler
 # error. This static check fails the build if that regresses.
 check-registration:
+	python3 tools/check_version.py
 	python3 tools/check_registration.py
 	python3 tools/check_action_metadata.py
 	python3 tools/check_expression_metadata.py
@@ -21,6 +22,7 @@ WINDRES?=i686-w64-mingw32-windres
 MFXSRC=src/Main.cpp src/General.cpp src/Edittime.cpp src/openai_core.cpp src/http_transport.cpp
 
 build/Ext.res.o: Ext.rc resource.h
+	python3 tools/check_version.py
 	python3 tools/check_registration.py
 	python3 tools/check_action_metadata.py
 	python3 tools/check_expression_metadata.py
@@ -32,7 +34,11 @@ mfx: build/Ext.res.o
 	@python3 tools/verify_mfx_exports.py build/OpenAI.mfx
 	@python3 tools/verify_mfx_images.py build/OpenAI.mfx
 
-clean:
-	$(RM) -r build
+# End-user release archive. Structure and exclusions are verified by the script.
+package: mfx
+	python3 tools/package_release.py dist
 
-.PHONY: all mfx clean check-registration
+clean:
+	$(RM) -r build dist
+
+.PHONY: all mfx clean check-registration package

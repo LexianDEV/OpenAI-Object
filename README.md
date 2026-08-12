@@ -1,5 +1,12 @@
 # OpenAI Object for Clickteam Fusion 2.5
 
+**Version 1.0.0** — published by **LexianDEV**.
+Official product page and download: <https://lexiandev.itch.io/openai-object>
+
+This repository is the development source. The Software is proprietary and is
+**not** open source; see [LICENSE.md](LICENSE.md)
+(*LexianDEV OpenAI Object Proprietary License v1.0*).
+
 OpenAI Object is a 32-bit MFX extension for Clickteam Fusion 2.5. It sends requests to the OpenAI Responses API using a worker thread and delivers completed results through a mutex-protected event queue drained by `HandleRunObject` on the Fusion thread.
 
 ## Implemented features
@@ -40,7 +47,7 @@ If `MN_ACTIONS` and `MN_CONDITIONS` are swapped, Fusion shows the conditions und
 
 `tools/check_registration.py` guards this. It runs as part of both `make` and `make mfx` and fails the build if the menu ids drift from the SDK values, if a menu contains items from the wrong category, if a registration table references ids or codes outside its namespace, or if a table's entry count disagrees with the `*_LAST` macro reported through `GetRunObjectInfos`.
 
-## Continuous integration
+## Continuous integration and releases
 
 `.github/workflows/build.yml` runs on every push, pull request, and manual dispatch. It installs the MinGW-w64 cross toolchain, runs `make` (which compiles *and executes* the native tests), then `make mfx`, and verifies the output is a 32-bit PE DLL containing a `.rsrc` section and every required Fusion SDK export. Any failure fails the workflow and no artifact is produced.
 
@@ -55,6 +62,40 @@ docs/examples/
 ```
 
 The workflow is artifact-only: it creates no releases and no tags.
+
+`.gitea/workflows/release.yml` runs on version tags (`v*`). It builds from a clean
+environment with the existing `make` build system, runs the native tests, verifies
+the tag matches `VERSION`, validates the built MFX (PE32/i386, `.rsrc`, menus,
+export ordinals, `EXO_ICON` + `EXO_IMAGE`), builds the end-user archive with
+`make package`, independently re-inspects the archive contents, and then publishes
+a Gitea release with the zip attached. Any failing step fails the job and nothing
+is published.
+
+## Release packaging
+
+`make package` produces `dist/OpenAI-Object-v<VERSION>.zip`:
+
+```text
+OpenAI Object/
+├── Examples/
+│   └── OpenAI/
+│       └── OpenAI.mfa
+├── Extensions/
+│   └── OpenAI.mfx
+└── Help/
+    └── *.md
+```
+
+`tools/package_release.py` builds *and verifies* that structure: it fails if the
+README, sources, build files, tests, CI config, or SDK files leak into the archive.
+`help/` holds the end-user Markdown documentation; `docs/itch-description.md` holds
+the itch.io store copy.
+
+## Versioning
+
+`VERSION` is the single source of truth. `tools/check_version.py` runs as part of
+every build and fails if `VERSION`, `OPENAI_OBJECT_VERSION` in `src/main.h`, the
+`IDST_COMMENT` string in `Ext.rc`, or `LICENSE.md` disagree.
 
 ## Security
 

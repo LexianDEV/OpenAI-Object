@@ -1,0 +1,119 @@
+name: Release OpenAI Object
+
+# Fires only for version tags, e.g. v1.0.0. Any build or test failure fails the
+# job and no release is published.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    name: Build, test and publish release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install MinGW-w64 cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64 make g++ python3 zip file
+
+      - name: Show toolchain versions
+        run: |
+          g++ --version | head -1
+          i686-w64-mingw32-g++ --version | head -1
+          i686-w64-mingw32-windres --version | head -1
+
+      - name: Check tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -eu
+          TAG="${GITHUB_REF#refs/tags/}"
+          FILE="v$(cat VERSION)"
+          echo "tag=$TAG version-file=$FILE"
+          test "$TAG" = "$FILE"
+
+      # `make` runs the version/registration/metadata checks, compiles the native
+      # test binary and executes it. Non-zero from any step fails the job.
+      - name: Build and run tests
+        run: make
+
+      - name: Build 32-bit Windows .mfx
+        run: make mfx
+
+      - name: Verify build output
+        run: |
+          set -eu
+          test -f build/OpenAI.mfx
+          file build/OpenAI.mfx
+          file build/OpenAI.mfx | grep -q 'PE32 executable (DLL)'
+          file build/OpenAI.mfx | grep -q 'Intel 80386'
+          i686-w64-mingw32-objdump -h build/OpenAI.mfx | grep -q '\.rsrc'
+          python3 tools/verify_mfx_menus.py build/OpenAI.mfx
+          python3 tools/verify_mfx_exports.py build/OpenAI.mfx
+          python3 tools/verify_mfx_images.py build/OpenAI.mfx
+
+      # Builds "OpenAI Object/{Examples/OpenAI/OpenAI.mfa,Extensions/OpenAI.mfx,Help/*.md}"
+      # and fails if the structure is wrong or a README/source/CI file leaked in.
+      - name: Package release archive
+        run: make package
+
+      - name: Independently verify archive contents
+        run: |
+          set -eu
+          VERSION="$(cat VERSION)"
+          ZIP="dist/OpenAI-Object-v${VERSION}.zip"
+          test -f "$ZIP"
+          unzip -l "$ZIP"
+          unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Extensions/OpenAI.mfx"
+          unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Examples/OpenAI/OpenAI.mfa"
+          unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Help/OpenAI-Object.md"
+          unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Help/License.md"
+          if unzip -Z1 "$ZIP" | grep -qi 'readme'; then
+            echo "README must not be in the release archive"; exit 1
+          fi
+
+      # Published with Gitea's own API rather than a third-party action, so the
+      # workflow does not depend on an action mirror being reachable from this
+      # instance. GITHUB_TOKEN is the per-run token Gitea Actions provides.
+      # Published with Gitea's own API rather than a third-party action, so the
+      # workflow does not depend on an external action mirror being reachable
+      # from this instance. GITHUB_TOKEN is the per-run token Gitea Actions
+      # provides. Release notes and JSON payload are built by a checked-in
+      # script so no indented heredocs are involved.
+      - name: Publish Gitea release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          VERSION="$(cat VERSION)"
+          TAG="${GITHUB_REF#refs/tags/}"
+          ZIP="dist/OpenAI-Object-v${VERSION}.zip"
+          API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
+
+          python3 tools/release_notes.py "$TAG" > /tmp/payload.json
+          cat /tmp/payload.json
+
+          curl -sS -X POST "$API/releases" \
+            -H "Authorization: token $TOKEN" \
+            -H 'Content-Type: application/json' \
+            -d @/tmp/payload.json > /tmp/release.json
+          cat /tmp/release.json
+          RELEASE_ID="$(python3 -c 'import json;print(json.load(open("/tmp/release.json"))["id"])')"
+          echo "release id: $RELEASE_ID"
+
+          curl -sS -X POST "$API/releases/$RELEASE_ID/assets?name=$(basename "$ZIP")" \
+            -H "Authorization: token $TOKEN" \
+            -F "attachment=@${ZIP}" > /tmp/asset.json
+          cat /tmp/asset.json
+
+          # Fail loudly if the asset did not attach.
+          python3 -c 'import json;d=json.load(open("/tmp/asset.json"));assert d.get("id"),d'
+          echo "Published $TAG with asset $(basename "$ZIP")"
