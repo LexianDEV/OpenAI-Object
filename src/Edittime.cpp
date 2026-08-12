@@ -341,7 +341,14 @@ void WINAPI GetExpressionParam(mv*, short code, short param, LPTSTR strBuf, shor
     }
 }
 
-int WINAPI CreateObject(mv*, fpLevObj, LPEDATA data) { data->nWidth = 320; data->nHeight = 120; return 0; }
+// Fusion asks for the object's editor rectangle before drawing it. Without
+// this export the frame editor falls back to a default box, so the EXO_IMAGE
+// bitmap is never scaled/placed correctly.
+void WINAPI GetObjectRect(mv*, RECT FAR* rc, fpLevObj, LPEDATA data) {
+    rc->right = rc->left + data->nWidth;
+    rc->bottom = rc->top + data->nHeight;
+}
+int WINAPI CreateObject(mv*, fpLevObj, LPEDATA data) { data->nWidth = 32; data->nHeight = 32; return 0; }
 BOOL WINAPI EditObject(mv*, fpObjInfo, fpLevObj, LPEDATA) { return FALSE; }
 BOOL WINAPI SetEditSize(LPMV, LPEDATA data, int width, int height) { data->nWidth = width; data->nHeight = height; return TRUE; }
 void WINAPI PutObject(mv*, fpLevObj, LPEDATA, ushort) {}

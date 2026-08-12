@@ -8,6 +8,10 @@ KPX_MAGICNUMBER RCDATA MOVEABLE PURE BEGIN 0x2516, 0x5908 END
 // the SDK examples' 32x32x8 format. Generated from the supplied PNG by
 // tools/png_to_bmp.py.
 EXO_ICON BITMAP MOVEABLE PURE "res/EXTICON.BMP"
+// Image drawn for an object INSTANCE in the frame editor (id 401, EXO_IMAGE).
+// Distinct resource from EXO_ICON: without it, and without an EditorDisplay
+// export, Fusion draws nothing and the placed object is an empty rectangle.
+EXO_IMAGE BITMAP MOVEABLE PURE "res/EXTIMG.BMP"
 MN_ACTIONS MENU BEGIN POPUP "OpenAI" BEGIN
 MENUITEM "Set API key", IDMN_ACT_SETKEY
 MENUITEM "Set base URL", IDMN_ACT_SETBASE
