@@ -79,6 +79,53 @@ jobs:
             echo "README must not be in the release archive"; exit 1
           fi
 
+      # --- itch.io publishing via butler -------------------------------
+      # Requires repository secret BUTLER_API_KEY (itch.io API key from
+      # https://itch.io/user/settings/api-keys). If the secret is absent the
+      # step is skipped and the Gitea release still succeeds, so the pipeline
+      # does not break for anyone building without itch.io credentials.
+      - name: Install butler
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -eu
+          curl -sSL -o /tmp/butler.zip \
+            https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q -o /tmp/butler.zip -d /tmp/butler
+          chmod +x /tmp/butler/butler
+          /tmp/butler/butler -V
+
+      - name: Push release to itch.io
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: lexiandev/openai-object
+          ITCH_CHANNEL: windows
+        run: |
+          set -eu
+          if [ -z "${BUTLER_API_KEY:-}" ]; then
+            echo "BUTLER_API_KEY not set - skipping itch.io upload."
+            echo "Add it at Settings -> Secrets, from https://itch.io/user/settings/api-keys"
+            exit 0
+          fi
+          VERSION="$(cat VERSION)"
+
+          # butler wants a directory or a single file. Push the extracted
+          # package directory so itch.io can diff builds properly and users get
+          # the same "OpenAI Object/" layout as the zip.
+          rm -rf /tmp/itch && mkdir -p /tmp/itch
+          unzip -q "dist/OpenAI-Object-v${VERSION}.zip" -d /tmp/itch
+          test -f "/tmp/itch/OpenAI Object/Extensions/OpenAI.mfx"
+          find /tmp/itch -type f | sort
+
+          /tmp/butler/butler push /tmp/itch \
+            "${ITCH_TARGET}:${ITCH_CHANNEL}" \
+            --userversion "${VERSION}" \
+            --if-changed
+
+          # Wait for itch.io to finish processing, then show the build list so
+          # the run log records what was actually published.
+          /tmp/butler/butler status "${ITCH_TARGET}:${ITCH_CHANNEL}"
+
       # Published with Gitea's own API rather than a third-party action, so the
       # workflow does not depend on an action mirror being reachable from this
       # instance. GITHUB_TOKEN is the per-run token Gitea Actions provides.

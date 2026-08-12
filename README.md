@@ -68,8 +68,24 @@ environment with the existing `make` build system, runs the native tests, verifi
 the tag matches `VERSION`, validates the built MFX (PE32/i386, `.rsrc`, menus,
 export ordinals, `EXO_ICON` + `EXO_IMAGE`), builds the end-user archive with
 `make package`, independently re-inspects the archive contents, and then publishes
-a Gitea release with the zip attached. Any failing step fails the job and nothing
+a Gitea release with the zip attached, and pushes the same package to itch.io with
+[butler](https://itch.io/docs/butler/). Any failing step fails the job and nothing
 is published.
+
+### itch.io publishing (butler)
+
+The release job uploads to `lexiandev/openai-object:windows` on every `v*` tag.
+
+Setup, once: create an itch.io API key at <https://itch.io/user/settings/api-keys>
+and add it to the repository as the secret **`BUTLER_API_KEY`** (Settings →
+Actions → Secrets). If the secret is missing the step logs a notice and exits 0, so
+the Gitea release still succeeds; it never publishes silently with no credentials.
+
+The workflow pushes the *extracted* package directory rather than the zip, so
+itch.io can diff builds and ship only changed bytes, and users still get the same
+`OpenAI Object/` layout. `--userversion` is set from `VERSION`, `--if-changed`
+avoids empty builds, and `butler status` is printed afterwards so the run log
+records what was published.
 
 ## Release packaging
 
