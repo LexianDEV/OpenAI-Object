@@ -3,6 +3,11 @@
 #include <windows.h>
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 KPX_MAGICNUMBER RCDATA MOVEABLE PURE BEGIN 0x2516, 0x5908 END
+// Icon shown in Fusion's "New Object" window and object properties.
+// Fusion loads EXO_ICON as a BITMAP resource (id 400, sdk/Inc/Ccx.h), matching
+// the SDK examples' 32x32x8 format. Generated from the supplied PNG by
+// tools/png_to_bmp.py.
+EXO_ICON BITMAP MOVEABLE PURE "res/EXTICON.BMP"
 MN_ACTIONS MENU BEGIN POPUP "OpenAI" BEGIN
 MENUITEM "Set API key", IDMN_ACT_SETKEY
 MENUITEM "Set base URL", IDMN_ACT_SETBASE
@@ -19,6 +24,10 @@ MENUITEM "Clear function tools", IDMN_ACT_CLEARTOOLS
 MENUITEM "Submit tool result", IDMN_ACT_SUBMIT
 MENUITEM "Set response JSON schema", IDMN_ACT_SCHEMA
 MENUITEM "Enable structured output", IDMN_ACT_STRUCTURED
+MENUITEM SEPARATOR
+MENUITEM "Set conversation history enabled", IDMN_ACT_HISTORY
+MENUITEM "Clear conversation history", IDMN_ACT_CLEARHISTORY
+MENUITEM "Set conversation history limit", IDMN_ACT_HISTORYLIMIT
 END END
 MN_CONDITIONS MENU BEGIN POPUP "OpenAI" BEGIN
 MENUITEM "Response started", IDMN_CND_STARTED
@@ -42,6 +51,9 @@ MENUITEM "Tool argument integer", IDMN_EXP_ARGINT
 MENUITEM "Tool argument boolean", IDMN_EXP_ARGBOOL
 MENUITEM "Input tokens", IDMN_EXP_INPUT
 MENUITEM "Output tokens", IDMN_EXP_OUTPUT
+MENUITEM SEPARATOR
+MENUITEM "Conversation history count", IDMN_EXP_HISTORYCOUNT
+MENUITEM "Conversation history JSON", IDMN_EXP_HISTORYJSON
 END END
 STRINGTABLE BEGIN
 KPX_MARK "MF2"
@@ -70,6 +82,9 @@ M_ACT_CLEARTOOLS "Clear function tools"
 M_ACT_SUBMIT "Submit tool result %0 output %1"
 M_ACT_SCHEMA "Set response JSON schema to %0"
 M_ACT_STRUCTURED "Enable structured output"
+M_ACT_HISTORY "Set conversation history enabled to %0"
+M_ACT_CLEARHISTORY "Clear conversation history"
+M_ACT_HISTORYLIMIT "Set conversation history limit to %0"
 M_EXP_TEXT "ResponseText$("
 M_EXP_ERROR "ErrorMessage$("
 M_EXP_ID "ResponseId$("
@@ -91,4 +106,8 @@ M_ACTP_TOOLDESC "Tool description"
 M_ACTP_TOOLSCHEMA "Parameters JSON schema"
 M_ACTP_CALLID "Tool call ID"
 M_ACTP_RESULT "Tool result"
+M_ACTP_ENABLED "Enabled (0 = off, 1 = on)"
+M_ACTP_HISTORYLIMIT "Max stored messages (0 = unlimited)"
+M_EXP_HISTORYCOUNT "HistoryCount("
+M_EXP_HISTORYJSON "HistoryJson$("
 END

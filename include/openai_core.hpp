@@ -43,8 +43,20 @@ struct Settings {
     json response_format;
 };
 
+// One stored turn of automatic conversation history.
+struct HistoryMessage {
+    std::string role;     // "user" or "assistant"
+    std::string content;
+};
+
 std::string auth_key(const std::string& explicit_key);
-json build_text_request(const Settings&, const std::string&, const std::string& previous = "");
+
+// When history is non-empty it becomes the whole input[] array, so the model
+// sees prior turns. The caller is expected to have already appended the new
+// user turn. When history is empty the request carries just `text` as a single
+// user message, which is the original stateless behaviour.
+json build_text_request(const Settings&, const std::string&, const std::string& previous = "",
+                        const std::vector<HistoryMessage>& history = {});
 json build_raw_request(const Settings&, const std::string& raw);
 json build_tool_continuation(
     const Settings& settings,

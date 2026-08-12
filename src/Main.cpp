@@ -22,6 +22,12 @@ struct State {
     std::string structured_response_json;
     std::string tool_name, tool_call_id, tool_arguments;
     std::string previous_response_id;
+    // Automatic conversation history. Enabled by default so a developer gets
+    // multi-turn memory without wiring anything up; ActEnableHistory turns it
+    // off for stateless one-shot requests.
+    bool history_enabled = true;
+    int history_limit = 0;  // 0 = unlimited
+    std::vector<HistoryMessage> history;
     Usage usage;
     json tool_arguments_json = json::object();
     std::vector<ToolCall> outstanding;
@@ -39,6 +45,15 @@ static std::string parameter_string(LPRDATA object) {
     LPCTSTR value = reinterpret_cast<LPCTSTR>(CNC_GetStringParameter(object));
     return value == nullptr ? std::string() : std::string(value);
 }
+static void trim_history(State& s) {
+    // Keep the most recent messages. Trimming from the front drops the oldest
+    // turns first, which is what a sliding conversation window should do.
+    if (s.history_limit > 0 && static_cast<int>(s.history.size()) > s.history_limit) {
+        s.history.erase(s.history.begin(),
+                        s.history.begin() + (s.history.size() - s.history_limit));
+    }
+}
+
 static void queue_event(State& s, EventKind kind, const std::string& text = {}) {
     std::lock_guard<std::mutex> lock(s.mutex);
     s.events.push_back({kind, text});
@@ -63,6 +78,11 @@ static void perform_request(const std::shared_ptr<State>& s, json request) {
             s->response_id = response.value("id", "");
             s->status = response.value("status", "completed");
             s->response_text = parse_output_text(response);
+            // Record the assistant turn so the next request carries it back.
+            if (s->history_enabled && !s->response_text.empty()) {
+                s->history.push_back({"assistant", s->response_text});
+                trim_history(*s);
+            }
             s->structured_response_json = s->response_text;
             s->usage = parse_usage(response);
             s->outstanding = parse_tool_calls(response);
@@ -140,7 +160,44 @@ short WINAPI ActEnableStructured(LPRDATA o, long p, long) {
     }
     return 0;
 }
-short WINAPI ActSendText(LPRDATA o, long, long) { auto s = state(o); s->cancel = false; perform_request(s, build_text_request(s->settings, parameter_string(o), s->previous_response_id)); return 0; }
+short WINAPI ActSendText(LPRDATA o, long, long) {
+    auto s = state(o);
+    s->cancel = false;
+    std::string text = parameter_string(o);
+    if (s->history_enabled) {
+        s->history.push_back({"user", text});
+        trim_history(*s);
+    }
+    // With history on, input[] carries the whole conversation, so
+    // previous_response_id is deliberately not also sent: doing both would
+    // replay the earlier turns twice (server-side state plus our copy).
+    const std::string& previous = s->history_enabled ? std::string() : s->previous_response_id;
+    perform_request(s, build_text_request(s->settings, text, previous,
+                                         s->history_enabled ? s->history : std::vector<HistoryMessage>{}));
+    return 0;
+}
+short WINAPI ActEnableHistory(LPRDATA o, long p, long) {
+    auto s = state(o);
+    s->history_enabled = p != 0;
+    // Disabling means "behave like a brand new conversation" per the spec, so
+    // drop what we stored rather than leaving it to leak back in if re-enabled.
+    if (!s->history_enabled) {
+        s->history.clear();
+    }
+    return 0;
+}
+short WINAPI ActClearHistory(LPRDATA o, long, long) {
+    auto s = state(o);
+    s->history.clear();
+    s->previous_response_id.clear();
+    return 0;
+}
+short WINAPI ActSetHistoryLimit(LPRDATA o, long p, long) {
+    auto s = state(o);
+    s->history_limit = p < 0 ? 0 : static_cast<int>(p);
+    trim_history(*s);
+    return 0;
+}
 short WINAPI ActSendRaw(LPRDATA o, long, long) { auto s = state(o); s->cancel = false; try { perform_request(s, build_raw_request(s->settings, parameter_string(o))); } catch (const std::exception& e) { queue_event(*s, EventKind::Failed, e.what()); } return 0; }
 short WINAPI ActClearTools(LPRDATA o, long, long) { state(o)->settings.tools.clear(); return 0; }
 short WINAPI ActAddTool(LPRDATA o, long, long) { auto s = state(o); std::string name = parameter_string(o); std::string description = parameter_string(o); std::string schema = parameter_string(o); ToolDefinition tool{name, description}; try { tool.parameters = json::parse(schema); } catch (...) {} s->settings.tools.push_back(tool); return 0; }
@@ -197,6 +254,16 @@ long WINAPI ExpStructuredJson(LPRDATA o, long) {
     return string_expression(o, state(o)->structured_response_json);
 }
 
+long WINAPI ExpHistoryCount(LPRDATA o, long) { return static_cast<long>(state(o)->history.size()); }
+long WINAPI ExpHistoryJson(LPRDATA o, long) {
+    auto s = state(o);
+    json array = json::array();
+    for (const HistoryMessage& message : s->history) {
+        array.push_back(json{{"role", message.role}, {"content", message.content}});
+    }
+    return computed_string_expression(o, array.dump());
+}
+
 long WINAPI CndEvent(LPRDATA object, long, long) { return (object->rHo.hoFlags & HOF_TRUEEVENT) != 0; }
 long (WINAPI *ConditionJumps[])(LPRDATA, long, long) = {
     CndEvent, CndEvent, CndEvent, CndEvent, nullptr
@@ -205,13 +272,15 @@ short (WINAPI *ActionJumps[])(LPRDATA, long, long) = {
     ActSetKey, ActSetBase, ActSetModel, ActSetInstructions, ActSetReasoning,
     ActSetMaxTokens, ActSendText, ActSendRaw, ActCancel, ActAddTool,
     ActRemoveTool, ActClearTools, ActSubmitTool, ActSetResponseSchema,
-    ActEnableStructured, nullptr
+    ActEnableStructured, ActEnableHistory, ActClearHistory, ActSetHistoryLimit,
+    nullptr
 };
 long (WINAPI *ExpressionJumps[])(LPRDATA, long) = {
     ExpResponseText, ExpError, ExpResponseId, ExpStatus, ExpRaw, ExpToolName,
     ExpToolCallId, ExpToolArguments, ExpToolArgumentString,
     ExpToolArgumentNumber, ExpToolArgumentInt, ExpToolArgumentBool,
-    ExpUsageInput, ExpUsageOutput, ExpStructuredJson, nullptr
+    ExpUsageInput, ExpUsageOutput, ExpStructuredJson,
+    ExpHistoryCount, ExpHistoryJson, nullptr
 };
 
 } // extern "C"

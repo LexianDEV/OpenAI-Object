@@ -30,6 +30,9 @@
 #define IDMN_ACT_SUBMIT 25012
 #define IDMN_ACT_SCHEMA 25013
 #define IDMN_ACT_STRUCTURED 25014
+#define IDMN_ACT_HISTORY 25015
+#define IDMN_ACT_CLEARHISTORY 25016
+#define IDMN_ACT_HISTORYLIMIT 25017
 #define IDMN_EXP_TEXT 27000
 #define IDMN_EXP_ERROR 27001
 #define IDMN_EXP_ID 27002
@@ -45,6 +48,8 @@
 #define IDMN_EXP_INPUT 27012
 #define IDMN_EXP_OUTPUT 27013
 #define IDMN_EXP_STRUCTURED 27014
+#define IDMN_EXP_HISTORYCOUNT 27015
+#define IDMN_EXP_HISTORYJSON 27016
 #define M_CND_STARTED 6000
 #define M_CND_COMPLETED 6001
 #define M_CND_FAILED 6002
@@ -64,6 +69,9 @@
 #define M_ACT_SUBMIT 5012
 #define M_ACT_SCHEMA 5013
 #define M_ACT_STRUCTURED 5014
+#define M_ACT_HISTORY 5015
+#define M_ACT_CLEARHISTORY 5016
+#define M_ACT_HISTORYLIMIT 5017
 #define M_EXP_TEXT 7000
 #define M_EXP_ERROR 7001
 #define M_EXP_ID 7002
@@ -79,6 +87,8 @@
 #define M_EXP_INPUT 7012
 #define M_EXP_OUTPUT 7013
 #define M_EXP_STRUCTURED 7014
+#define M_EXP_HISTORYCOUNT 7015
+#define M_EXP_HISTORYJSON 7016
 
 // Per-parameter dialog titles. Without these, every parameter of a multi-
 // parameter action is prompted with the same generic action name, so the user
@@ -90,3 +100,5 @@
 #define M_ACTP_TOOLSCHEMA 5102
 #define M_ACTP_CALLID 5103
 #define M_ACTP_RESULT 5104
+#define M_ACTP_ENABLED 5105
+#define M_ACTP_HISTORYLIMIT 5106

@@ -20,7 +20,10 @@
 #define ACT_SUBMIT_TOOL 12
 #define ACT_SET_RESPONSE_SCHEMA 13
 #define ACT_ENABLE_STRUCTURED 14
-#define ACT_LAST 15
+#define ACT_ENABLE_HISTORY 15
+#define ACT_CLEAR_HISTORY 16
+#define ACT_SET_HISTORY_LIMIT 17
+#define ACT_LAST 18
 #define EXP_RESPONSE 0
 #define EXP_ERROR 1
 #define EXP_RESPONSE_ID 2
@@ -36,7 +39,9 @@
 #define EXP_USAGE_INPUT 12
 #define EXP_USAGE_OUTPUT 13
 #define EXP_STRUCTURED_JSON 14
-#define EXP_LAST 15
+#define EXP_HISTORY_COUNT 15
+#define EXP_HISTORY_JSON 16
+#define EXP_LAST 17
 struct EDITDATA { extHeader eHeader; long nWidth,nHeight; TCHAR key[1]; };
 #define MAX_EDITSIZE sizeof(EDITDATA)
 #define KCX_CURRENT_VERSION 1

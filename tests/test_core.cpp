@@ -72,6 +72,40 @@ static void test_output_text_parsing() {
     assert(parse_output_text(json{{"output", json::array({json{{"type", "message"}}})}}).empty());
 }
 
+static void test_conversation_history() {
+    Settings settings;
+    settings.model = "test-model";
+
+    // With no history, a request carries the single user turn (old behaviour).
+    json stateless = build_text_request(settings, "Hello!");
+    assert(stateless["input"].size() == 1);
+    assert(stateless["input"][0]["role"] == "user");
+    assert(stateless["input"][0]["content"] == "Hello!");
+    assert(!stateless.contains("previous_response_id"));
+
+    // With history, the whole conversation goes out, so the model can refer to
+    // things said in earlier turns. This is the Alex scenario.
+    std::vector<HistoryMessage> history{
+        {"user", "Hello!"},
+        {"assistant", "Hi there!"},
+        {"user", "My name is Alex."},
+        {"assistant", "Nice to meet you, Alex."},
+        {"user", "What did I tell you my name was?"}
+    };
+    json conversation = build_text_request(settings, "What did I tell you my name was?", "", history);
+    assert(conversation["input"].size() == 5);
+    assert(conversation["input"][0]["role"] == "user");
+    assert(conversation["input"][1]["role"] == "assistant");
+    assert(conversation["input"][2]["content"] == "My name is Alex.");
+    assert(conversation["input"][4]["content"] == "What did I tell you my name was?");
+    // Settings still apply to a history request.
+    assert(conversation["model"] == "test-model");
+
+    // previous_response_id is still honoured when explicitly supplied.
+    json linked = build_text_request(settings, "hi", "resp_prev");
+    assert(linked["previous_response_id"] == "resp_prev");
+}
+
 static void test_multiple_tool_calls_and_continuation() {
     json response{
         {"output", json::array({
@@ -164,8 +198,9 @@ static void test_usage_and_sse_chunks() {
 int main() {
     test_request_and_structured_output();
     test_output_text_parsing();
+    test_conversation_history();
     test_multiple_tool_calls_and_continuation();
     test_dotted_edge_cases();
     test_usage_and_sse_chunks();
-    std::cout << "PASS: structured schema, output text extraction, multiple tools, paired continuations, dotted edge cases, usage, chunked SSE\n";
+    std::cout << "PASS: structured schema, output text extraction, conversation history, multiple tools, paired continuations, dotted edge cases, usage, chunked SSE\n";
 }

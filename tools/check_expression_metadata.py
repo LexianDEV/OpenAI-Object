@@ -59,6 +59,8 @@ EXPECTED = {
     "EXP_USAGE_INPUT":      ("IDMN_EXP_INPUT",     "M_EXP_INPUT",      INT, []),
     "EXP_USAGE_OUTPUT":     ("IDMN_EXP_OUTPUT",    "M_EXP_OUTPUT",     INT, []),
     "EXP_STRUCTURED_JSON":  ("IDMN_EXP_STRUCTURED", "M_EXP_STRUCTURED", STR, []),
+    "EXP_HISTORY_COUNT":    ("IDMN_EXP_HISTORYCOUNT", "M_EXP_HISTORYCOUNT", INT, []),
+    "EXP_HISTORY_JSON":     ("IDMN_EXP_HISTORYJSON", "M_EXP_HISTORYJSON", STR, []),
 }
 
 # Runtime handlers, in ExpressionJumps[] order, and whether each returns a
@@ -71,6 +73,7 @@ JUMPS = [
     ("ExpToolArgumentInt", False), ("ExpToolArgumentBool", False),
     ("ExpUsageInput", False), ("ExpUsageOutput", False),
     ("ExpStructuredJson", True),
+    ("ExpHistoryCount", False), ("ExpHistoryJson", True),
 ]
 
 # Editor-time expression exports and their SDK ordinals.

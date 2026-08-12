@@ -11,6 +11,8 @@ OpenAI Object is a 32-bit MFX extension for Clickteam Fusion 2.5. It sends reque
 - Structured outputs: **Set response JSON schema** builds Responses API `text.format` with `type: "json_schema"`, `name: "response"`, `strict: true`, and the supplied `schema`; **Enable structured output** keeps that format enabled (`src/Main.cpp`, `ActSetResponseSchema`, `ActEnableStructured`). The **Structured response JSON** expression returns the unmodified generated text (`ExpStructuredJson`).
 - Generated text is extracted from the wire response by `parse_output_text` (`src/openai_core.cpp`): it walks `output[]`, keeps `type: "message"` items, and concatenates their `content[]` parts of `type: "output_text"`. The top-level `output_text` field is an official-SDK convenience aggregate that does not exist in the raw HTTP JSON, so it cannot be read directly.
 - Usage expressions for input and output token counts.
+- Automatic conversation history: **Send text** appends the user turn and each completed response appends the assistant turn, so multi-turn context works with no developer bookkeeping. Enabled by default. Controlled by **Set conversation history enabled**, **Clear conversation history**, and **Set conversation history limit** (0 = unlimited, otherwise a sliding window of the most recent messages). Inspect it with `HistoryCount(` and `HistoryJson$(`. With history on, the full conversation is sent as `input[]` and `previous_response_id` is deliberately omitted so turns are not replayed twice; with history off, every request is a fresh conversation.
+- Object icon: `res/EXTICON.BMP`, generated from the supplied PNG by `tools/png_to_bmp.py` into the 32x32x8 BMP that Fusion loads as `EXO_ICON` (resource id 400).
 
 ## Build and tests
 

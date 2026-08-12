@@ -40,13 +40,26 @@ static void add_common(const Settings& settings, json& request) {
 }
 
 json build_text_request(const Settings& settings, const std::string& text,
-                        const std::string& previous) {
+                        const std::string& previous,
+                        const std::vector<HistoryMessage>& history) {
     json request;
     add_common(settings, request);
-    request["input"] = json::array({json{
-        {"role", "user"},
-        {"content", text}
-    }});
+    if (history.empty()) {
+        request["input"] = json::array({json{
+            {"role", "user"},
+            {"content", text}
+        }});
+    } else {
+        // History already contains the new user turn; sending it as the full
+        // input[] is what lets the model refer back to earlier messages.
+        request["input"] = json::array();
+        for (const HistoryMessage& message : history) {
+            request["input"].push_back(json{
+                {"role", message.role},
+                {"content", message.content}
+            });
+        }
+    }
     if (!previous.empty()) {
         request["previous_response_id"] = previous;
     }
