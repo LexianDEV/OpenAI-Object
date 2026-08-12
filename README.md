@@ -74,7 +74,13 @@ is published.
 
 ### itch.io publishing (butler)
 
-The release job uploads to `lexiandev/openai-object:windows` on every `v*` tag.
+The release job uploads to `lexiandev/openai-object:fusion-extension` on every
+`v*` tag.
+
+The channel name deliberately contains no platform keyword. butler derives the
+itch.io platform tag from words like `windows`, `osx`, `linux` or `android` in the
+channel name, so a neutral name leaves the upload untagged and itch.io lists it as
+**Other** — which is what an editor extension is, not a downloadable Windows game.
 
 Setup, once: create an itch.io API key at <https://itch.io/user/settings/api-keys>
 and add it to the repository as the secret **`BUTLER_API_KEY`** (Settings →

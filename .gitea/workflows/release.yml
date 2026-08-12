@@ -99,7 +99,11 @@ jobs:
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_TARGET: lexiandev/openai-object
-          ITCH_CHANNEL: windows
+          # Neutral channel name on purpose: butler infers the platform tag from
+          # keywords in the channel name (windows/osx/linux/android). A name with
+          # no platform keyword leaves the upload untagged, which is what shows
+          # up on itch.io as "Other" rather than a Windows download.
+          ITCH_CHANNEL: fusion-extension
         run: |
           set -eu
           if [ -z "${BUTLER_API_KEY:-}" ]; then
