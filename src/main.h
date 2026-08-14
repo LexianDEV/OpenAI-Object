@@ -46,7 +46,7 @@ struct EDITDATA { extHeader eHeader; long nWidth,nHeight; TCHAR key[1]; };
 #define MAX_EDITSIZE sizeof(EDITDATA)
 // Product version. Keep in sync with VERSION, LICENSE.md, Ext.rc and the
 // release workflow. tools/check_version.py enforces this.
-#define OPENAI_OBJECT_VERSION "1.0.0"
+#define OPENAI_OBJECT_VERSION "1.0.1"
 #define KCX_CURRENT_VERSION 1
 #define OEFLAGS 0
 #define OEPREFS 0
