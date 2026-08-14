@@ -5,7 +5,8 @@ Produces exactly:
 
     OpenAI Object/
     |-- Examples/OpenAI/OpenAI.mfa
-    |-- Extensions/OpenAI.mfx
+    |-- Extensions/Unicode/OpenAI.mfx
+    |-- Data/Runtime/Unicode/OpenAI.mfx
     `-- Help/*.md
 
 Deliberately excluded: README.md, source, build files, tests, CI config, native
@@ -32,13 +33,16 @@ def build(outdir: pathlib.Path) -> pathlib.Path:
         shutil.rmtree(stage)
     top = stage / TOP
     (top / 'Examples' / 'OpenAI').mkdir(parents=True)
-    (top / 'Extensions').mkdir(parents=True)
+    (top / 'Extensions' / 'Unicode').mkdir(parents=True)
+    (top / 'Data' / 'Runtime' / 'Unicode').mkdir(parents=True)
     (top / 'Help').mkdir(parents=True)
 
     mfx = ROOT / 'build' / 'OpenAI.mfx'
-    if not mfx.is_file():
-        raise SystemExit('build/OpenAI.mfx missing - run `make mfx` first')
-    shutil.copy2(mfx, top / 'Extensions' / 'OpenAI.mfx')
+    runtime_mfx = ROOT / 'Data' / 'Runtime' / 'Unicode' / 'OpenAI.mfx'
+    if not mfx.is_file() or not runtime_mfx.is_file():
+        raise SystemExit('both MFX files missing - run `make mfx-all` first')
+    shutil.copy2(mfx, top / 'Extensions' / 'Unicode' / 'OpenAI.mfx')
+    shutil.copy2(runtime_mfx, top / 'Data' / 'Runtime' / 'Unicode' / 'OpenAI.mfx')
 
     mfa = ROOT / 'examples' / 'OpenAI' / 'OpenAI.mfa'
     if not mfa.is_file():
@@ -71,7 +75,8 @@ def verify(archive: pathlib.Path) -> None:
     errors = []
     required = [
         f'{TOP}/Examples/OpenAI/OpenAI.mfa',
-        f'{TOP}/Extensions/OpenAI.mfx',
+        f'{TOP}/Extensions/Unicode/OpenAI.mfx',
+        f'{TOP}/Data/Runtime/Unicode/OpenAI.mfx',
         f'{TOP}/Help/OpenAI-Object.md',
         f'{TOP}/Help/Actions.md',
         f'{TOP}/Help/Conditions.md',
@@ -90,7 +95,7 @@ def verify(archive: pathlib.Path) -> None:
         if not n.startswith(TOP + '/'):
             errors.append(f'entry outside "{TOP}/": {n}')
         top2 = n.split('/')[1] if n.count('/') >= 1 else ''
-        if top2 not in ('Examples', 'Extensions', 'Help'):
+        if top2 not in ('Examples', 'Extensions', 'Data', 'Help'):
             errors.append(f'unexpected top-level folder: {n}')
     if any(n.lower().endswith('readme.md') for n in names):
         errors.append('README must not be present in the release archive')

@@ -44,20 +44,23 @@ jobs:
       - name: Build and run tests
         run: make
 
-      - name: Build 32-bit Windows .mfx
-        run: make mfx
+      - name: Build editor and Run_Only .mfx extensions
+        run: make mfx-all
 
-      - name: Verify build output
+      - name: Verify both build outputs
         run: |
           set -eu
-          test -f build/OpenAI.mfx
-          file build/OpenAI.mfx
-          file build/OpenAI.mfx | grep -q 'PE32 executable (DLL)'
-          file build/OpenAI.mfx | grep -q 'Intel 80386'
-          i686-w64-mingw32-objdump -h build/OpenAI.mfx | grep -q '\.rsrc'
+          for mfx in build/OpenAI.mfx Data/Runtime/Unicode/OpenAI.mfx; do
+            test -f "$mfx"
+            file "$mfx"
+            file "$mfx" | grep -q 'PE32 executable (DLL)'
+            file "$mfx" | grep -q 'Intel 80386'
+            i686-w64-mingw32-objdump -h "$mfx" | grep -q '\.rsrc'
+            python3 tools/verify_mfx_exports.py "$mfx"
+            python3 tools/verify_mfx_images.py "$mfx"
+          done
           python3 tools/verify_mfx_menus.py build/OpenAI.mfx
-          python3 tools/verify_mfx_exports.py build/OpenAI.mfx
-          python3 tools/verify_mfx_images.py build/OpenAI.mfx
+          python3 tools/verify_run_only.py build/OpenAI.mfx Data/Runtime/Unicode/OpenAI.mfx
 
       # Builds "OpenAI Object/{Examples/OpenAI/OpenAI.mfa,Extensions/OpenAI.mfx,Help/*.md}"
       # and fails if the structure is wrong or a README/source/CI file leaked in.
@@ -71,7 +74,8 @@ jobs:
           ZIP="dist/OpenAI-Object-v${VERSION}.zip"
           test -f "$ZIP"
           unzip -l "$ZIP"
-          unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Extensions/OpenAI.mfx"
+          unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Extensions/Unicode/OpenAI.mfx"
+          unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Data/Runtime/Unicode/OpenAI.mfx"
           unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Examples/OpenAI/OpenAI.mfa"
           unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Help/OpenAI-Object.md"
           unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Help/License.md"
@@ -118,7 +122,8 @@ jobs:
           # the same "OpenAI Object/" layout as the zip.
           rm -rf /tmp/itch && mkdir -p /tmp/itch
           unzip -q "dist/OpenAI-Object-v${VERSION}.zip" -d /tmp/itch
-          test -f "/tmp/itch/OpenAI Object/Extensions/OpenAI.mfx"
+          test -f "/tmp/itch/OpenAI Object/Extensions/Unicode/OpenAI.mfx"
+          test -f "/tmp/itch/OpenAI Object/Data/Runtime/Unicode/OpenAI.mfx"
           find /tmp/itch -type f | sort
 
           /tmp/butler/butler push /tmp/itch \

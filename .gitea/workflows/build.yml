@@ -30,47 +30,35 @@ jobs:
       - name: Build and run native tests
         run: make
 
-      - name: Build 32-bit Windows .mfx extension
-        run: make mfx
+      - name: Build editor and Run_Only .mfx extensions
+        run: make mfx-all
 
-      - name: Verify build output
+      - name: Verify both build outputs
         run: |
           set -eu
-          test -f build/OpenAI.mfx
-
-          echo "--- file type ---"
-          file build/OpenAI.mfx
-          file build/OpenAI.mfx | grep -q 'PE32 executable (DLL)'
-          file build/OpenAI.mfx | grep -q 'Intel 80386'
-
-          echo "--- resource section (Ext.rc must be linked in) ---"
-          i686-w64-mingw32-objdump -h build/OpenAI.mfx | grep -q '\.rsrc'
-
-          echo "--- menu categories inside the built binary ---"
-          python3 tools/verify_mfx_menus.py build/OpenAI.mfx
-
-          echo "--- Fusion SDK export ordinals ---"
-          python3 tools/verify_mfx_exports.py build/OpenAI.mfx
-
-          echo "--- action metadata ---"
-          python3 tools/check_action_metadata.py
-
-          echo "--- required Fusion SDK exports ---"
-          i686-w64-mingw32-objdump -p build/OpenAI.mfx > /tmp/exports.txt
-          for sym in GetInfos GetRunObjectInfos CreateRunObject DestroyRunObject \
-                     HandleRunObject DisplayRunObject GetObjInfos EditObject \
-                     CreateObject LoadObject UnloadObject Initialize Free; do
-            grep -q "\b${sym}\b" /tmp/exports.txt || { echo "missing export: ${sym}"; exit 1; }
+          for mfx in build/OpenAI.mfx Data/Runtime/Unicode/OpenAI.mfx; do
+            test -f "$mfx"
+            file "$mfx" | grep -q 'PE32 executable (DLL)'
+            file "$mfx" | grep -q 'Intel 80386'
+            i686-w64-mingw32-objdump -h "$mfx" | grep -q '\.rsrc'
+            python3 tools/verify_mfx_exports.py "$mfx"
+            python3 tools/verify_mfx_images.py "$mfx"
           done
 
-          echo "All build output checks passed."
+          python3 tools/verify_mfx_menus.py build/OpenAI.mfx
+          python3 tools/check_action_metadata.py
+          python3 tools/check_expression_metadata.py
+          python3 tools/verify_run_only.py build/OpenAI.mfx Data/Runtime/Unicode/OpenAI.mfx
+          echo "All editor and Run_Only build output checks passed."
 
       - name: Stage artifact contents
         run: |
           set -eu
-          mkdir -p artifact/Extensions artifact/docs
-          # The .mfx is the only file Fusion needs; it goes in Fusion's Extensions folder.
-          cp build/OpenAI.mfx artifact/Extensions/
+          mkdir -p artifact/Extensions/Unicode artifact/Data/Runtime/Unicode artifact/docs
+          # Preserve Fusion's install layout: editor MFX under Extensions/Unicode
+          # and the separate runtime MFX under Data/Runtime/Unicode.
+          cp build/OpenAI.mfx artifact/Extensions/Unicode/
+          cp Data/Runtime/Unicode/OpenAI.mfx artifact/Data/Runtime/Unicode/
           cp README.md LIMITATIONS.md artifact/
           cp -r docs/examples artifact/docs/
           cp OpenAI.def artifact/
