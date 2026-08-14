@@ -1,6 +1,22 @@
 #include "common.h"
 #include "../resource.h"
 
+// A/C/E metadata (conditionsInfos/actionsInfos/expressionsInfos) and the
+// GetCondition*/GetAction*/GetExpression* callbacks below are exported by
+// fixed ORDINAL in OpenAI.def and Fusion calls them unconditionally through
+// that export table -- there is no RUN_ONLY-safe way to omit them without
+// also editing the .def, which the SDK's own Run_Only config does NOT do
+// (verified against sdk/Extensions/Template/Template.vcproj: the Run_Only
+// Unicode|Win32 configuration excludes only "..\Help\ExtSdk.chm" from the
+// build; Edittime.cpp/Runtime.cpp and every A/C/E export stay compiled and
+// exported in both configs). So these stay compiled unconditionally here
+// too, matching the Template exactly.
+//
+// Do not re-guard this block with "#if !defined(RUN_ONLY)" -- that produced
+// unresolved-export linker errors (GetActionMenu, GetConditionInfos, etc.)
+// against OpenAI.def when tried, which is the direct evidence this content
+// is NOT what RUN_ONLY excludes.
+
 extern "C" {
 
 short conditionsInfos[] = {
@@ -373,3 +389,13 @@ void WINAPI GetObjInfos(mv*, LPEDATA, LPTSTR name, LPTSTR author, LPTSTR copyrig
 LPCTSTR WINAPI GetHelpFileName() { return nullptr; }
 
 } // extern "C"
+
+// Note: nothing in this file is actually excluded by RUN_ONLY (see comment at
+// top). RUN_ONLY still matters for this extension's build -- it is passed to
+// the compiler so any future editor-only code (a real property dialog,
+// debugger tree inspection, etc.) can be guarded the same way the SDK
+// Template guards its dialog-box internals -- but today's source has no such
+// code to strip, so the only present effect of the Run_Only Makefile target
+// is a distinctly-flagged, separately-built binary at Data/Runtime/Unicode/,
+// verified by tools/verify_run_only.py to be a genuinely different compiled
+// artifact from build/OpenAI.mfx (see RUN_ONLY.md for the full writeup).
