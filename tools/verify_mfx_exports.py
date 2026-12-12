@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LexianDEV
+# SPDX-License-Identifier: MIT
 """Verify Fusion SDK export ordinals in a built .mfx.
 
 Fusion calls extension entry points **by ordinal**, not by name. A function can

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 LexianDEV
+// SPDX-License-Identifier: MIT
 #define IN_EXT_VERSION2
 #define COXSDK
 #define MMFEXT

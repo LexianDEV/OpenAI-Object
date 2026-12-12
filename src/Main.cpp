@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 LexianDEV
+// SPDX-License-Identifier: MIT
 #include "common.h"
 #include "http_transport.hpp"
 #include "openai_core.hpp"

@@ -1,11 +1,12 @@
 # OpenAI Object for Clickteam Fusion 2.5
 
 **Version 1.0.0** — published by **LexianDEV**.
-Official product page and download: <https://lexiandev.itch.io/openai-object>
+Download: [GitHub Releases](https://github.com/Lexian-droid/OpenAI-Object/releases) or
+<https://lexiandev.itch.io/openai-object>
 
-This repository is the development source. The Software is proprietary and is
-**not** open source; see [LICENSE.md](LICENSE.md)
-(*LexianDEV OpenAI Object Proprietary License v1.0*).
+OpenAI Object is free and open-source software, released under the
+[MIT License](LICENSE). Contributions are welcome; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 OpenAI Object is a 32-bit MFX extension for Clickteam Fusion 2.5. It sends requests to the OpenAI Responses API using a worker thread and delivers completed results through a mutex-protected event queue drained by `HandleRunObject` on the Fusion thread.
 
@@ -28,10 +29,22 @@ OpenAI Object is a 32-bit MFX extension for Clickteam Fusion 2.5. It sends reque
 `./build.sh` runs the native pure-logic test binary. The test output currently is:
 
 ```text
-PASS: structured schema, multiple tools, paired continuations, dotted edge cases, usage, chunked SSE
+PASS: structured schema, output text extraction, conversation history, multiple tools, paired continuations, dotted edge cases, usage, chunked SSE
 ```
 
-`make mfx` cross-compiles the 32-bit Windows extension with `i686-w64-mingw32-g++`, compiles `Ext.rc` with `windres`, links `OpenAI.def` for the ordinal-correct Fusion exports, and links against WinHTTP. Install `build/OpenAI.mfx` into Fusion's `Extensions` directory. The SDK is expected at `sdk/` for this repository build.
+`make mfx` cross-compiles the 32-bit Windows extension with `i686-w64-mingw32-g++`, compiles `Ext.rc` with `windres`, links `OpenAI.def` for the ordinal-correct Fusion exports, and links against WinHTTP. Install `build/OpenAI.mfx` into Fusion's `Extensions\Unicode` directory. `make mfx-all` also builds the Run_Only extension at `Data/Runtime/Unicode/OpenAI.mfx`.
+
+### Clickteam Extension SDK
+
+The MFX build compiles against the headers of the Clickteam Fusion Extension SDK. The SDK belongs to Clickteam and is **not** stored in this repository or covered by its MIT licence. `make sdk` (run automatically by `make mfx`) downloads it from Clickteam's public repository, <https://github.com/ClickteamLLC/windows>, into `sdk/` at the commit pinned in `tools/fetch_sdk.py`, and writes case-corrected alias headers into `build/sdk-include/` (the SDK was written for case-insensitive Windows file systems). Only the SDK headers are used; no SDK library is linked.
+
+To use a different copy, place it in `sdk/` yourself (the script leaves a non-git `sdk/` alone), or set `FUSION_SDK_URL` / `FUSION_SDK_COMMIT`. `make distclean` deletes the downloaded SDK.
+
+Prerequisites on Debian/Ubuntu:
+
+```bash
+sudo apt-get install mingw-w64 make g++ python3 git
+```
 
 ## Action / Condition / Expression registration
 
@@ -49,28 +62,28 @@ If `MN_ACTIONS` and `MN_CONDITIONS` are swapped, Fusion shows the conditions und
 
 ## Continuous integration and releases
 
-`.github/workflows/build.yml` runs on every push, pull request, and manual dispatch. It installs the MinGW-w64 cross toolchain, runs `make` (which compiles *and executes* the native tests), then `make mfx`, and verifies the output is a 32-bit PE DLL containing a `.rsrc` section and every required Fusion SDK export. Any failure fails the workflow and no artifact is produced.
+`.github/workflows/build.yml` runs on every push, pull request, and manual dispatch. It installs the MinGW-w64 cross toolchain, runs `make` (which compiles *and executes* the native tests), fetches the Clickteam SDK with `make sdk`, builds both extensions with `make mfx-all`, and verifies each output is a 32-bit PE DLL with a `.rsrc` section, the required Fusion SDK exports, menus and images. It then builds the release package and uploads it as an artifact named **`OpenAI-Object`**. Any failure fails the workflow.
 
-Each successful run uploads a downloadable artifact named **`OpenAI-Fusion-2.5`** containing:
-
-```text
-Extensions/OpenAI.mfx   <- copy into Fusion's Extensions folder
-README.md
-LIMITATIONS.md
-OpenAI.def
-docs/examples/
-```
-
-The workflow is artifact-only: it creates no releases and no tags.
-
-`.gitea/workflows/release.yml` runs on version tags (`v*`). It builds from a clean
-environment with the existing `make` build system, runs the native tests, verifies
+`.github/workflows/release.yml` runs on version tags (`v*`). It builds from a clean
+environment with the same `make` build system, runs the native tests, verifies
 the tag matches `VERSION`, validates the built MFX (PE32/i386, `.rsrc`, menus,
 export ordinals, `EXO_ICON` + `EXO_IMAGE`), builds the end-user archive with
-`make package`, independently re-inspects the archive contents, and then publishes
-a Gitea release with the zip attached, and pushes the same package to itch.io with
-[butler](https://itch.io/docs/butler/). Any failing step fails the job and nothing
-is published.
+`make package`, independently re-inspects the archive contents, then publishes
+a GitHub release with the zip attached and pushes the same package to itch.io with
+[butler](https://itch.io/docs/butler/). Any failing build or check step fails the
+job before anything is published.
+
+To publish a release:
+
+```bash
+git tag v$(cat VERSION)
+```
+
+```bash
+git push origin v$(cat VERSION)
+```
+
+The GitHub release uses the workflow's built-in `GITHUB_TOKEN`; no secret is needed.
 
 ### itch.io publishing (butler)
 
@@ -84,8 +97,9 @@ channel name, so a neutral name leaves the upload untagged and itch.io lists it 
 
 Setup, once: create an itch.io API key at <https://itch.io/user/settings/api-keys>
 and add it to the repository as the secret **`BUTLER_API_KEY`** (Settings →
-Actions → Secrets). If the secret is missing the step logs a notice and exits 0, so
-the Gitea release still succeeds; it never publishes silently with no credentials.
+Secrets and variables → Actions). If the secret is missing the step logs a notice
+and exits 0, so the GitHub release still succeeds (and forks without the secret
+still build); it never publishes silently with no credentials.
 
 The workflow pushes the *extracted* package directory rather than the zip, so
 itch.io can diff builds and ship only changed bytes, and users still get the same
@@ -103,13 +117,22 @@ OpenAI Object/
 │   └── OpenAI/
 │       └── OpenAI.mfa
 ├── Extensions/
-│   └── OpenAI.mfx
+│   └── Unicode/
+│       └── OpenAI.mfx
+├── Data/
+│   └── Runtime/
+│       └── Unicode/
+│           └── OpenAI.mfx
 └── Help/
-    └── *.md
+    ├── *.md
+    ├── License.md               (copy of LICENSE)
+    └── Third-Party-Notices.md   (copy of THIRD_PARTY_NOTICES.md)
 ```
 
 `tools/package_release.py` builds *and verifies* that structure: it fails if the
-README, sources, build files, tests, CI config, or SDK files leak into the archive.
+README, sources, build files, tests, CI config, or SDK files leak into the archive,
+and it copies `LICENSE` and `THIRD_PARTY_NOTICES.md` into `Help/` so the licence
+notices ship with the compiled extension.
 `help/` holds the end-user Markdown documentation; `docs/itch-description.md` holds
 the itch.io store copy.
 
@@ -117,7 +140,7 @@ the itch.io store copy.
 
 `VERSION` is the single source of truth. `tools/check_version.py` runs as part of
 every build and fails if `VERSION`, `OPENAI_OBJECT_VERSION` in `src/main.h`, the
-`IDST_COMMENT` string in `Ext.rc`, or `LICENSE.md` disagree.
+`IDST_COMMENT` string in `Ext.rc` disagree.
 
 ## Security
 
@@ -128,3 +151,14 @@ Set the API key with the action or `OPENAI_API_KEY`. Do not log, commit, or embe
 No feature has been verified inside a real Fusion/Windows runtime on this machine: there is no Fusion installation and no Windows host. Native tests validate request construction and pure parsing only. A Windows build and PE/export checks are not a substitute for loading the MFX in Fusion.
 
 The reversed Action/Condition menu bug is a concrete example of that gap: the code compiled, linked, exported correctly and passed every automated check, yet presented the wrong categories in the Fusion event editor. It was found only by loading the MFX in a real Fusion 2.5 installation. The menu ids are now verified by decoding the `.rsrc` directory of the built binary, but runtime behaviour (event firing, parameter passing, expression return types) still requires testing in Fusion.
+
+## License
+
+OpenAI Object is released under the [MIT License](LICENSE).
+Copyright (c) 2026 LexianDEV.
+
+Third-party components and their licences are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The Clickteam Fusion Extension
+SDK is not part of this repository and is not covered by the MIT License.
+OpenAI Object is not affiliated with, endorsed by, or sponsored by OpenAI or
+Clickteam.

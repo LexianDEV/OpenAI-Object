@@ -80,8 +80,8 @@ This release does **not** include streaming (token-by-token output) or image inp
 - An OpenAI API key — usage is billed to your own OpenAI account
 - Windows
 
-## Licence
+## Free and open source
 
-OpenAI Object is a commercial, proprietary extension. You may include it in the applications you build and distribute those applications freely, and you're welcome to make tutorials, videos, and documentation about it. Redistributing the raw extension itself — the `.mfx`, the source, or the release archive — is not permitted. See the included licence for the full terms.
+OpenAI Object is free and open-source software, released under the MIT License. Use it in commercial and non-commercial projects, modify it, and share it. The full source code, issue tracker and releases are on GitHub: <https://github.com/Lexian-droid/OpenAI-Object>
 
 *By LexianDEV. Not affiliated with OpenAI or Clickteam.*

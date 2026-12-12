@@ -1,9 +1,12 @@
-name: Build OpenAI Fusion 2.5 Extension
+name: Build
 
 on:
   push:
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -17,7 +20,7 @@ jobs:
       - name: Install MinGW-w64 cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mingw-w64 make g++
+          sudo apt-get install -y --no-install-recommends mingw-w64 make g++ file
 
       - name: Show toolchain versions
         run: |
@@ -29,6 +32,12 @@ jobs:
       # A non-zero exit from either compilation or the test binary fails the job.
       - name: Build and run native tests
         run: make
+
+      # The Clickteam Extension SDK is not in this repository. `make sdk`
+      # downloads it from https://github.com/ClickteamLLC/windows at the commit
+      # pinned in tools/fetch_sdk.py (`make mfx-all` would also do this itself).
+      - name: Fetch Clickteam Extension SDK
+        run: make sdk
 
       - name: Build editor and Run_Only .mfx extensions
         run: make mfx-all
@@ -51,27 +60,15 @@ jobs:
           python3 tools/verify_run_only.py build/OpenAI.mfx Data/Runtime/Unicode/OpenAI.mfx
           echo "All editor and Run_Only build output checks passed."
 
-      - name: Stage artifact contents
-        run: |
-          set -eu
-          mkdir -p artifact/Extensions/Unicode artifact/Data/Runtime/Unicode artifact/docs
-          # Preserve Fusion's install layout: editor MFX under Extensions/Unicode
-          # and the separate runtime MFX under Data/Runtime/Unicode.
-          cp build/OpenAI.mfx artifact/Extensions/Unicode/
-          cp Data/Runtime/Unicode/OpenAI.mfx artifact/Data/Runtime/Unicode/
-          cp README.md LIMITATIONS.md artifact/
-          cp -r docs/examples artifact/docs/
-          cp OpenAI.def artifact/
-          ls -R artifact
+      # Same layout and checks as the release archive, so every push proves
+      # the release packaging still works.
+      - name: Package
+        run: python3 tools/package_release.py dist
 
-      # NOTE: upload-artifact@v4 (and @actions/artifact v2+) refuse to run on
-      # GHES-style servers. Gitea Actions reports itself as GHES, so v4 fails
-      # with GHESNotSupportedError. v3 uses the older artifact protocol that
-      # Gitea implements, so pin to v3 here.
       - name: Upload extension artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
-          name: OpenAI-Fusion-2.5
-          path: artifact/
+          name: OpenAI-Object
+          path: dist/stage/
           if-no-files-found: error
           retention-days: 90

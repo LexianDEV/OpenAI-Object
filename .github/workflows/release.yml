@@ -1,12 +1,16 @@
-name: Release OpenAI Object
+name: Release
 
-# Fires only for version tags, e.g. v1.0.0. Any build or test failure fails the
-# job and no release is published.
+# Fires for version tags, e.g. v1.0.1. Any build or test failure fails the job
+# and nothing is published. Publishes the same zip to a GitHub release and to
+# itch.io.
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
+
+permissions:
+  contents: write   # create the GitHub release and upload its asset
 
 jobs:
   release:
@@ -22,7 +26,7 @@ jobs:
       - name: Install MinGW-w64 cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mingw-w64 make g++ python3 zip file
+          sudo apt-get install -y --no-install-recommends mingw-w64 make g++ python3 zip unzip file
 
       - name: Show toolchain versions
         run: |
@@ -44,6 +48,12 @@ jobs:
       - name: Build and run tests
         run: make
 
+      # Downloads the Clickteam Extension SDK from
+      # https://github.com/ClickteamLLC/windows at the commit pinned in
+      # tools/fetch_sdk.py. It is not stored in this repository.
+      - name: Fetch Clickteam Extension SDK
+        run: make sdk
+
       - name: Build editor and Run_Only .mfx extensions
         run: make mfx-all
 
@@ -62,8 +72,8 @@ jobs:
           python3 tools/verify_mfx_menus.py build/OpenAI.mfx
           python3 tools/verify_run_only.py build/OpenAI.mfx Data/Runtime/Unicode/OpenAI.mfx
 
-      # Builds "OpenAI Object/{Examples/OpenAI/OpenAI.mfa,Extensions/OpenAI.mfx,Help/*.md}"
-      # and fails if the structure is wrong or a README/source/CI file leaked in.
+      # Builds "OpenAI Object/{Examples,Extensions,Data,Help}" and fails if the
+      # structure is wrong or a README/source/CI file leaked in.
       - name: Package release archive
         run: make package
 
@@ -79,15 +89,45 @@ jobs:
           unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Examples/OpenAI/OpenAI.mfa"
           unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Help/OpenAI-Object.md"
           unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Help/License.md"
+          unzip -Z1 "$ZIP" | grep -qx "OpenAI Object/Help/Third-Party-Notices.md"
+          unzip -p "$ZIP" "OpenAI Object/Help/License.md" | cmp - LICENSE
           if unzip -Z1 "$ZIP" | grep -qi 'readme'; then
             echo "README must not be in the release archive"; exit 1
           fi
 
+      # --- GitHub release ------------------------------------------------
+      # Uses the gh CLI preinstalled on GitHub-hosted runners and the per-run
+      # GITHUB_TOKEN; no extra secret is needed. Re-running the workflow for a
+      # tag that already has a release replaces the asset instead of failing.
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          VERSION="$(cat VERSION)"
+          TAG="${GITHUB_REF#refs/tags/}"
+          ZIP="dist/OpenAI-Object-v${VERSION}.zip"
+
+          python3 tools/release_notes.py "$TAG" > /tmp/release-notes.md
+          cat /tmp/release-notes.md
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists - replacing its asset."
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" \
+              --verify-tag \
+              --title "OpenAI Object $TAG" \
+              --notes-file /tmp/release-notes.md
+          fi
+          gh release view "$TAG"
+
       # --- itch.io publishing via butler -------------------------------
       # Requires repository secret BUTLER_API_KEY (itch.io API key from
       # https://itch.io/user/settings/api-keys). If the secret is absent the
-      # step is skipped and the Gitea release still succeeds, so the pipeline
-      # does not break for anyone building without itch.io credentials.
+      # step is skipped and the GitHub release still succeeds, so forks and
+      # anyone building without itch.io credentials are not broken.
       - name: Install butler
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -112,7 +152,7 @@ jobs:
           set -eu
           if [ -z "${BUTLER_API_KEY:-}" ]; then
             echo "BUTLER_API_KEY not set - skipping itch.io upload."
-            echo "Add it at Settings -> Secrets, from https://itch.io/user/settings/api-keys"
+            echo "Add it under Settings -> Secrets and variables -> Actions, from https://itch.io/user/settings/api-keys"
             exit 0
           fi
           VERSION="$(cat VERSION)"
@@ -131,45 +171,5 @@ jobs:
             --userversion "${VERSION}" \
             --if-changed
 
-          # Wait for itch.io to finish processing, then show the build list so
-          # the run log records what was actually published.
+          # Show the build list so the run log records what was published.
           /tmp/butler/butler status "${ITCH_TARGET}:${ITCH_CHANNEL}"
-
-      # Published with Gitea's own API rather than a third-party action, so the
-      # workflow does not depend on an action mirror being reachable from this
-      # instance. GITHUB_TOKEN is the per-run token Gitea Actions provides.
-      # Published with Gitea's own API rather than a third-party action, so the
-      # workflow does not depend on an external action mirror being reachable
-      # from this instance. GITHUB_TOKEN is the per-run token Gitea Actions
-      # provides. Release notes and JSON payload are built by a checked-in
-      # script so no indented heredocs are involved.
-      - name: Publish Gitea release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          VERSION="$(cat VERSION)"
-          TAG="${GITHUB_REF#refs/tags/}"
-          ZIP="dist/OpenAI-Object-v${VERSION}.zip"
-          API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
-
-          python3 tools/release_notes.py "$TAG" > /tmp/payload.json
-          cat /tmp/payload.json
-
-          curl -sS -X POST "$API/releases" \
-            -H "Authorization: token $TOKEN" \
-            -H 'Content-Type: application/json' \
-            -d @/tmp/payload.json > /tmp/release.json
-          cat /tmp/release.json
-          RELEASE_ID="$(python3 -c 'import json;print(json.load(open("/tmp/release.json"))["id"])')"
-          echo "release id: $RELEASE_ID"
-
-          curl -sS -X POST "$API/releases/$RELEASE_ID/assets?name=$(basename "$ZIP")" \
-            -H "Authorization: token $TOKEN" \
-            -F "attachment=@${ZIP}" > /tmp/asset.json
-          cat /tmp/asset.json
-
-          # Fail loudly if the asset did not attach.
-          python3 -c 'import json;d=json.load(open("/tmp/asset.json"));assert d.get("id"),d'
-          echo "Published $TAG with asset $(basename "$ZIP")"

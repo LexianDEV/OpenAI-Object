@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 LexianDEV
+// SPDX-License-Identifier: MIT
 #pragma once
 
 #include <functional>

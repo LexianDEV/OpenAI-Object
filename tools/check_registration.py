@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LexianDEV
+# SPDX-License-Identifier: MIT
 """Guard the Fusion Action/Condition/Expression registration.
 
 Fusion resolves the extension's menus by NUMERIC resource id, not by name.

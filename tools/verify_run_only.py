@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LexianDEV
+# SPDX-License-Identifier: MIT
 """Verify that the Run_Only .mfx is a genuine separate build, not a copy.
 
 The Fusion SDK's Run_Only configuration (see
-sdk/Extensions/Template/Template.vcproj, "Run_Only Unicode|Win32") compiles the
+sdk/Extensions/Template/Template.vcproj, "Run_Only|Win32") compiles the
 same sources with -DRUN_ONLY defined, which compiles out editor-only code
 (src/Edittime.cpp's A/C/E menu/title/string metadata, guarded by
 "#if !defined(RUN_ONLY)"). The two .mfx files must therefore:

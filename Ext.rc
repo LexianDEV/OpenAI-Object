@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 LexianDEV
+// SPDX-License-Identifier: MIT
 #include "resource.h"
 #include "sdk/Inc/Ccx.h"
 #include <windows.h>
@@ -64,7 +66,7 @@ KPX_MARK "MF2"
 KPX_NAME "OpenAI Object"
 IDST_OBJNAME "OpenAI Object"
 IDST_AUTHOR "LexianDEV"
-IDST_COPYRIGHT "Copyright (c) 2026 LexianDEV. LexianDEV OpenAI Object Proprietary License v1.0."
+IDST_COPYRIGHT "Copyright (c) 2026 LexianDEV. Released under the MIT License."
 IDST_COMMENT "OpenAI Object v1.0.1 - OpenAI Responses API extension for Clickteam Fusion 2.5. By LexianDEV."
 IDST_HTTP "https://lexiandev.itch.io/openai-object"
 M_CND_STARTED "On response started"

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 LexianDEV
+// SPDX-License-Identifier: MIT
 #define IDST_OBJNAME 128
 #define IDST_AUTHOR 129
 #define IDST_COPYRIGHT 130

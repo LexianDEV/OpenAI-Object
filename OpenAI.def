@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 LexianDEV
+; SPDX-License-Identifier: MIT
 EXPORTS
  GetInfos @2
  LoadObject @6

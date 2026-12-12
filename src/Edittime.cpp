@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 LexianDEV
+// SPDX-License-Identifier: MIT
 #include "common.h"
 #include "../resource.h"
 
@@ -6,10 +8,10 @@
 // fixed ORDINAL in OpenAI.def and Fusion calls them unconditionally through
 // that export table -- there is no RUN_ONLY-safe way to omit them without
 // also editing the .def, which the SDK's own Run_Only config does NOT do
-// (verified against sdk/Extensions/Template/Template.vcproj: the Run_Only
-// Unicode|Win32 configuration excludes only "..\Help\ExtSdk.chm" from the
-// build; Edittime.cpp/Runtime.cpp and every A/C/E export stay compiled and
-// exported in both configs). So these stay compiled unconditionally here
+// (verified against sdk/Extensions/Template/Template.vcproj: the
+// Run_Only|Win32 configuration defines RUN_ONLY but excludes no source file
+// from the build; Edittime.cpp/Runtime.cpp and every A/C/E export stay
+// compiled and exported in both configs). So these stay compiled unconditionally here
 // too, matching the Template exactly.
 //
 // Do not re-guard this block with "#if !defined(RUN_ONLY)" -- that produced
@@ -320,7 +322,7 @@ void WINAPI GetExpressionString(mv* mV, short code, LPTSTR strPtr, short maxLen)
 }
 
 // Note the signature: GetExpressionTitle has NO param index, unlike the
-// action/condition variants (sdk/Extensions/Template/Edittime.cpp:1120).
+// action/condition variants (sdk/Extensions/Template/Edittime.cpp:1118).
 void WINAPI GetExpressionTitle(mv*, short code, LPTSTR strBuf, short maxLen) {
     if (strBuf == NULL || maxLen <= 0)
         return;

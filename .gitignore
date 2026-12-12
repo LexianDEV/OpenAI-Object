@@ -5,3 +5,6 @@ build/
 .env
 *.key
 dist/
+sdk/
+__pycache__/
+*.pyc

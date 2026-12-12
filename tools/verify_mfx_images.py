@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LexianDEV
+# SPDX-License-Identifier: MIT
 """Verify the built MFX exposes BOTH editor bitmaps Fusion needs.
 
 EXO_ICON  (400) -> icon in the New Object / object-selection window

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LexianDEV
+# SPDX-License-Identifier: MIT
 """Verify Action metadata in src/Edittime.cpp against the SDK encoding.
 
 Fusion reads actionsInfos[] as a packed, variable-length table:

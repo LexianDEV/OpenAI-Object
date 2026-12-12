@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LexianDEV
+# SPDX-License-Identifier: MIT
 """Verify the Action/Condition/Expression menus inside a built .mfx.
 
 tools/check_registration.py checks the *source*. This script checks the

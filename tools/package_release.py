@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LexianDEV
+# SPDX-License-Identifier: MIT
 """Build the OpenAI Object end-user release archive.
 
 Produces exactly:
@@ -10,7 +12,8 @@ Produces exactly:
     `-- Help/*.md
 
 Deliberately excluded: README.md, source, build files, tests, CI config, native
-test binaries, SDK files, and anything else a customer does not need.
+test binaries, Clickteam SDK files, and anything else an end user does not need.
+Help/ also receives LICENSE (as License.md) and THIRD_PARTY_NOTICES.md.
 
 Usage: package_release.py [output-dir]
 """
@@ -22,6 +25,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VERSION = (ROOT / 'VERSION').read_text().strip()
 TOP = 'OpenAI Object'
+LEGAL_FILES = {'LICENSE': 'License.md', 'THIRD_PARTY_NOTICES.md': 'Third-Party-Notices.md'}
 
 FORBIDDEN_NAMES = {'README.md', 'Makefile', 'build.sh', 'OpenAI.def', 'resource.h', 'Ext.rc'}
 FORBIDDEN_SUFFIXES = {'.cpp', '.hpp', '.h', '.py', '.yml', '.yaml', '.o', '.a', '.def'}
@@ -49,16 +53,22 @@ def build(outdir: pathlib.Path) -> pathlib.Path:
         raise SystemExit('examples/OpenAI/OpenAI.mfa missing')
     shutil.copy2(mfa, top / 'Examples' / 'OpenAI' / 'OpenAI.mfa')
 
-    # help/License.md must stay identical to the canonical LICENSE.md.
-    lic = (ROOT / 'LICENSE.md').read_bytes()
-    if (ROOT / 'help' / 'License.md').read_bytes() != lic:
-        raise SystemExit('help/License.md is out of sync with LICENSE.md')
-
     helpsrc = sorted((ROOT / 'help').glob('*.md'))
     if not helpsrc:
         raise SystemExit('help/*.md missing')
     for f in helpsrc:
         shutil.copy2(f, top / 'Help' / f.name)
+
+    # The licence and third-party notices are copied from the repository root
+    # at package time, so there is a single source for each. The MIT licence
+    # and nlohmann/json's licence both require their notices to travel with
+    # the compiled extension.
+    for src, dest in LEGAL_FILES.items():
+        if not (ROOT / src).is_file():
+            raise SystemExit(f'{src} missing')
+        if (top / 'Help' / dest).exists():
+            raise SystemExit(f'help/{dest} would shadow {src}; delete help/{dest}')
+        shutil.copy2(ROOT / src, top / 'Help' / dest)
 
     archive = outdir / f'OpenAI-Object-v{VERSION}.zip'
     if archive.exists():
@@ -82,6 +92,7 @@ def verify(archive: pathlib.Path) -> None:
         f'{TOP}/Help/Conditions.md',
         f'{TOP}/Help/Expressions.md',
         f'{TOP}/Help/License.md',
+        f'{TOP}/Help/Third-Party-Notices.md',
     ]
     for r in required:
         if r not in names:

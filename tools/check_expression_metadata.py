@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LexianDEV
+# SPDX-License-Identifier: MIT
 """Verify Expression metadata in src/Edittime.cpp against the SDK encoding.
 
 Expressions are a separate namespace from actions/conditions in the Fusion SDK

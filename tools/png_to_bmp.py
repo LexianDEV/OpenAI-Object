@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 LexianDEV
+# SPDX-License-Identifier: MIT
 """Convert a PNG to the 32x32 8-bit-palette Windows BMP that Fusion expects.
 
 Fusion's New Object window loads EXO_ICON as a BITMAP resource. The SDK ships

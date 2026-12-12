@@ -2,6 +2,10 @@
 
 **Version 1.0.0** — an extension for Clickteam Fusion 2.5 by **LexianDEV**
 Official product page: <https://lexiandev.itch.io/openai-object>
+Source code: <https://github.com/Lexian-droid/OpenAI-Object>
+
+OpenAI Object is free and open-source software, released under the
+[MIT License](License.md).
 
 OpenAI Object lets a Fusion 2.5 application talk to the OpenAI **Responses API**
 directly from the event editor. Requests run on a background worker thread, so the
@@ -10,9 +14,11 @@ on the Fusion thread as ordinary conditions you can react to in events.
 
 ## Installing
 
-1. Copy `Extensions/OpenAI.mfx` into your Clickteam Fusion 2.5 `Extensions`
-   directory (32-bit build; for a default install this is
-   `C:\Program Files (x86)\Clickteam Fusion 2.5\Extensions`).
+1. Copy the package's `Extensions` and `Data` folders into your Clickteam
+   Fusion 2.5 installation folder (for a default install this is
+   `C:\Program Files (x86)\Clickteam Fusion 2.5`). This puts the editor
+   extension at `Extensions\Unicode\OpenAI.mfx` and the runtime extension
+   used by built applications at `Data\Runtime\Unicode\OpenAI.mfx`.
 2. Restart Fusion.
 3. Insert the object into a frame via **Insert Object → OpenAI Object**.
 
@@ -36,7 +42,8 @@ visual output of its own; it is a service object.
 - [Structured output](Structured-Output.md)
 - [Conversation history](Conversation-History.md)
 - [Limitations](Limitations.md)
-- [License](License.md)
+- [License (MIT)](License.md)
+- [Third-party notices](Third-Party-Notices.md)
 
 ## Security note
 
