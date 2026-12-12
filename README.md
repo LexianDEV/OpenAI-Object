@@ -1,6 +1,6 @@
 # OpenAI Object for Clickteam Fusion 2.5
 
-**Version 1.0.0** — published by **LexianDEV**.
+**Version 1.0.2** — published by **LexianDEV**.
 Download: [GitHub Releases](https://github.com/Lexian-droid/OpenAI-Object/releases) or
 <https://lexiandev.itch.io/openai-object>
 

@@ -1,4 +1,4 @@
-# Limitations in v1.0.0
+# Limitations in v1.0.2
 
 These are the honest boundaries of the current release.
 

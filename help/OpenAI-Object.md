@@ -1,6 +1,6 @@
 # OpenAI Object
 
-**Version 1.0.0** — an extension for Clickteam Fusion 2.5 by **LexianDEV**
+**Version 1.0.2** — an extension for Clickteam Fusion 2.5 by **LexianDEV**
 Official product page: <https://lexiandev.itch.io/openai-object>
 Source code: <https://github.com/Lexian-droid/OpenAI-Object>
 

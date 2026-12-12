@@ -1,4 +1,4 @@
-# OpenAI Object — itch.io product description (v1.0.0)
+# OpenAI Object — itch.io product description (v1.0.2)
 
 Paste into itch.io's rich-text description editor. Headings, bold and lists map
 directly to itch's formatting toolbar.
@@ -70,7 +70,7 @@ Read input and output token counts from the last response, so you can display co
 - A ready-to-open example `.mfa` demonstrating a working chat flow
 - Native automated tests behind every release build
 
-## Honest scope for v1.0.0
+## Honest scope for v1.0.2
 
 This release does **not** include streaming (token-by-token output) or image input. Requests are non-blocking, but the response arrives complete rather than incrementally. Conversation history is kept in memory for the lifetime of the running application.
 
