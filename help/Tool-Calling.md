@@ -38,8 +38,10 @@ continues from there and finishes with **On response completed**.
 ## Multiple calls
 
 If the model requests several tools in one turn, **On tool call** fires once per
-call. Submit each result with its own call ID; the extension matches results back
-to calls by `call_id`.
+call, and during each event the tool expressions (`ToolName$(`, `ToolCallId$(`,
+the argument expressions) describe that call. Submit each result with its own call
+ID; the extension matches results back to calls by `call_id`, and the response
+continues once every call from that turn has a result.
 
 ## Nested arguments
 

@@ -40,7 +40,20 @@ EXPFLAG_STRING = 0x0001
 EXPFLAG_DOUBLE = 0x0002
 
 STR = EXPFLAG_STRING
+DBL = EXPFLAG_DOUBLE
 INT = 0
+
+def function_body(src, fn):
+    """Return the brace-balanced body of `long WINAPI fn(LPRDATA ...)`, or ''."""
+    m = re.search(r"long\s+WINAPI\s+" + fn + r"\s*\(LPRDATA[^)]*\)\s*\{", src)
+    if not m:
+        return ""
+    depth, i = 1, m.end()
+    while i < len(src) and depth:
+        depth += {"{": 1, "}": -1}.get(src[i], 0)
+        i += 1
+    return src[m.end():i - 1]
+
 
 # code -> (menu, string, flags, [param types])
 # Order must match ExpressionJumps[] in src/Main.cpp, because Fusion indexes the
@@ -55,7 +68,7 @@ EXPECTED = {
     "EXP_TOOL_CALL_ID":     ("IDMN_EXP_CALLID",    "M_EXP_CALLID",     STR, []),
     "EXP_TOOL_ARGUMENTS":   ("IDMN_EXP_ARGS",      "M_EXP_ARGS",       STR, []),
     "EXP_TOOL_ARG_STRING":  ("IDMN_EXP_ARGSTRING", "M_EXP_ARGSTRING",  STR, [EXPPARAM_STRING]),
-    "EXP_TOOL_ARG_NUMBER":  ("IDMN_EXP_ARGNUMBER", "M_EXP_ARGNUMBER",  INT, [EXPPARAM_STRING]),
+    "EXP_TOOL_ARG_NUMBER":  ("IDMN_EXP_ARGNUMBER", "M_EXP_ARGNUMBER",  DBL, [EXPPARAM_STRING]),
     "EXP_TOOL_ARG_INT":     ("IDMN_EXP_ARGINT",    "M_EXP_ARGINT",     INT, [EXPPARAM_STRING]),
     "EXP_TOOL_ARG_BOOL":    ("IDMN_EXP_ARGBOOL",   "M_EXP_ARGBOOL",    INT, [EXPPARAM_STRING]),
     "EXP_USAGE_INPUT":      ("IDMN_EXP_INPUT",     "M_EXP_INPUT",      INT, []),
@@ -214,6 +227,14 @@ def main():
                 fail(f"{fn} returns a string but its entry lacks EXPFLAG_STRING")
             if not returns_string and declared_string:
                 fail(f"{fn} returns a number but its entry declares EXPFLAG_STRING")
+            # A float is returned as its raw bits and only reads correctly if
+            # the handler raises HOF_FLOAT; an integer must not raise it.
+            declared_double = parsed[idx]["flags"] & EXPFLAG_DOUBLE if idx < len(parsed) else None
+            sets_float = "HOF_FLOAT" in function_body(main_src, fn)
+            if declared_double and not sets_float:
+                fail(f"{fn} is declared EXPFLAG_DOUBLE but does not set HOF_FLOAT")
+            if sets_float and not declared_double:
+                fail(f"{fn} sets HOF_FLOAT but its entry lacks EXPFLAG_DOUBLE")
 
     # Expression parameters must be read with the expression accessors, not the
     # action-parameter macro.

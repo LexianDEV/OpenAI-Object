@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
-#include <atomic>
+#include <functional>
 #include <string>
 
 namespace openai_object {
@@ -18,7 +18,7 @@ public:
     HttpResponse post(const std::string& url,
                       const std::string& bearer,
                       const std::string& body,
-                      std::atomic_bool* cancel = nullptr);
+                      const std::function<bool()>& cancelled = {});
 };
 
 } // namespace openai_object

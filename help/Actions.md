@@ -19,7 +19,7 @@ All actions belong to the **OpenAI** category in the event editor.
 |---|---|---|
 | Send text | text | Sends a prompt. With conversation history enabled the user turn is appended automatically. |
 | Send raw JSON | text | Sends a caller-built Responses API request body verbatim. Bypasses conversation history. |
-| Cancel current request | — | Abandons the in-flight request. |
+| Cancel current request | — | Abandons every request in progress: no further conditions fire for it, its result is discarded, and unanswered tool calls are dropped. Takes effect immediately. |
 
 ## Function tools
 

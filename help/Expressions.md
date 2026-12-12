@@ -24,7 +24,7 @@
 | `ToolCallId$(` | The `call_id` to pass back to **Submit tool result**. |
 | `ToolArguments$(` | The full arguments JSON. |
 | `ToolArgumentString$(path)` | A string argument. |
-| `ToolArgumentNumber(path)` | A numeric argument. |
+| `ToolArgumentNumber(path)` | A numeric argument, decimals included (e.g. `2.75`). |
 | `ToolArgumentInt(path)` | An integer argument. |
 | `ToolArgumentBool(path)` | A boolean argument as 0 or 1. |
 

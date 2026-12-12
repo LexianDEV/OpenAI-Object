@@ -1,4 +1,4 @@
-# OpenAI Object — itch.io product description (v1.0.2)
+# OpenAI Object — itch.io product description (v1.0.3)
 
 Paste into itch.io's rich-text description editor. Headings, bold and lists map
 directly to itch's formatting toolbar.
@@ -26,6 +26,8 @@ Every request runs on a background thread. Your frame keeps rendering, your anim
 - **On response failed**
 - **On tool call**
 
+**Cancel** abandons a request immediately: nothing more fires for it and its result is discarded. Requests can take up to 10 minutes, so slow reasoning models have time to finish.
+
 ## AI responses in your events
 
 Read the generated text with a single expression. You also get the response ID, the status, an error message when a request fails, and the complete raw JSON body if you want to dig into anything the other expressions don't expose.
@@ -35,8 +37,9 @@ Read the generated text with a single expression. You also get the response ID, 
 Declare function tools with a name, a description, and a JSON schema, then let the model call into logic you implement in Fusion:
 
 - Read the requested tool name and its call ID
-- Read arguments as text, whole numbers, or booleans, including nested fields via dotted paths like `target.name`
-- Answer with **Submit tool result**, and the response continues automatically with your result matched to the model's `call_id`
+- Read arguments as text, numbers, integers, or booleans, including nested fields via dotted paths like `target.name`
+- Handle several tool calls in one turn: **On tool call** fires once per call, each with its own name, call ID and arguments
+- Answer with **Submit tool result**; once every call has a result, the response continues automatically with each result matched to its `call_id`
 
 ## Structured outputs
 
@@ -66,16 +69,12 @@ Read the input and output token counts of the last response, so you can display 
 
 ## Free and open source
 
-OpenAI Object is free and open-source software, released under the MIT License. Use it in commercial and non-commercial projects, modify it, and share it. The full source code, issue tracker and releases are on GitHub: <https://github.com/Lexian-droid/OpenAI-Object>
+OpenAI Object is free and open-source software, released under the MIT License. Use it in commercial and non-commercial projects, modify it, and share it. The full source code, issue tracker and releases are on GitHub: <https://github.com/LexianDEV/OpenAI-Object>
 
-## Honest scope for v1.0.2
+## Honest scope for v1.0.3
 
 - **No streaming.** The complete response arrives at once on **On response completed**; there is no token-by-token output.
 - **No image input.**
-- **Long requests time out.** A request fails if OpenAI takes longer than about 30 seconds to respond, which slow reasoning models can exceed.
-- **Cancel can't stop the model.** **Cancel** only takes effect once the response has started downloading, and a cancelled request is reported through **On response failed**.
-- **One tool call per turn.** If the model asks for several tools in a single turn, the expressions only show the last one and the response can't continue, so design your tools for one call at a time.
-- **Number arguments are whole numbers.** Decimal tool arguments are rounded toward zero.
 - **History is kept in memory only.** It isn't saved to disk or shared between objects, the limit counts messages rather than tokens, tool-call turns aren't stored, and **Send raw JSON** doesn't use it.
 - **Invalid schemas are ignored silently.** If the JSON schema you supply isn't valid JSON, structured output is simply not applied.
 

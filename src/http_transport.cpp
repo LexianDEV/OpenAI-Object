@@ -13,10 +13,16 @@
 
 namespace openai_object {
 
+namespace {
+constexpr int kConnectTimeoutMs = 60 * 1000;
+constexpr int kSendTimeoutMs = 60 * 1000;
+constexpr int kReceiveTimeoutMs = 10 * 60 * 1000;
+}  // namespace
+
 HttpResponse HttpTransport::post(const std::string& url,
                                  const std::string& bearer,
                                  const std::string& body,
-                                 std::atomic_bool* cancel) {
+                                 const std::function<bool()>& cancelled) {
     HttpResponse response;
     std::wstring wide_url(url.begin(), url.end());
     std::wstring wide_bearer(bearer.begin(), bearer.end());
@@ -35,6 +41,12 @@ HttpResponse HttpTransport::post(const std::string& url,
 
     HINTERNET session = WinHttpOpen(
         L"OpenAI-Object/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, 0, 0, 0);
+    // WinHTTP's default receive timeout is 30 seconds, and the Responses API
+    // sends nothing until the model has finished, so slower (especially
+    // reasoning) responses would fail. Allow up to 10 minutes for a response.
+    if (session != nullptr) {
+        WinHttpSetTimeouts(session, 0, kConnectTimeoutMs, kSendTimeoutMs, kReceiveTimeoutMs);
+    }
     HINTERNET connection = session == nullptr
         ? nullptr
         : WinHttpConnect(session, host.data(), components.nPort, 0);
@@ -61,7 +73,7 @@ HttpResponse HttpTransport::post(const std::string& url,
         response.status = static_cast<int>(status);
         DWORD available = 0;
         while (WinHttpQueryDataAvailable(request, &available) && available != 0) {
-            if (cancel != nullptr && cancel->load()) {
+            if (cancelled && cancelled()) {
                 break;
             }
             std::string chunk(available, '\0');
@@ -86,7 +98,7 @@ HttpResponse HttpTransport::post(const std::string& url,
 namespace openai_object {
 
 HttpResponse HttpTransport::post(const std::string&, const std::string&,
-                                 const std::string&, std::atomic_bool*) {
+                                 const std::string&, const std::function<bool()>&) {
     return {0, "", "WinHTTP is only available on Windows"};
 }
 
