@@ -47,8 +47,11 @@ jobs:
           set -eu
           for mfx in build/OpenAI.mfx Data/Runtime/Unicode/OpenAI.mfx; do
             test -f "$mfx"
-            file "$mfx" | grep -q 'PE32 executable (DLL)'
-            file "$mfx" | grep -q 'Intel 80386'
+            # objdump comes with the MinGW toolchain, so these checks do not
+            # depend on the wording of the runner's `file` version.
+            i686-w64-mingw32-objdump -f "$mfx" | grep -q 'file format pei-i386'
+            i686-w64-mingw32-objdump -p "$mfx" | grep -A12 '^Characteristics' | grep -qx '[[:space:]]*DLL'
+            i686-w64-mingw32-objdump -p "$mfx" | grep -A12 '^Characteristics' | grep -qx '[[:space:]]*32 bit words'
             i686-w64-mingw32-objdump -h "$mfx" | grep -q '\.rsrc'
             python3 tools/verify_mfx_exports.py "$mfx"
             python3 tools/verify_mfx_images.py "$mfx"
